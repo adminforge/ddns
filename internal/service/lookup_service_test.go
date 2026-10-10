@@ -138,6 +138,37 @@ func TestRequestHandling(t *testing.T) {
 	response, err = lookup.Lookup(buildRequest("v6.example.org", "TXT"))
 	assert.Error(t, err)
 	assert.Nil(t, response)
+
+	// Non-matching domain suffix
+	response, err = lookup.Lookup(buildRequest("www.otherdomain.com", "A"))
+	assert.Error(t, err)
+	assert.Nil(t, response)
+}
+
+func TestExtractHostname(t *testing.T) {
+	_, _, lookup := buildLookup(".example.org")
+
+	// Valid subdomains
+	host, err := lookup.ExtractHostname("sub.example.org")
+	assert.NoError(t, err)
+	assert.Equal(t, "sub", host)
+
+	host, err = lookup.ExtractHostname("nested.sub.example.org")
+	assert.NoError(t, err)
+	assert.Equal(t, "nested.sub", host)
+
+	// Case insensitivity
+	host, err = lookup.ExtractHostname("SUB.EXAMPLE.ORG")
+	assert.NoError(t, err)
+	assert.Equal(t, "sub", host)
+
+	// Non-matching suffix
+	_, err = lookup.ExtractHostname("sub.different.com")
+	assert.Error(t, err)
+
+	// Suffix only (empty host part)
+	_, err = lookup.ExtractHostname("example.org")
+	assert.Error(t, err)
 }
 
 func TestGetZoneDomain(t *testing.T) {

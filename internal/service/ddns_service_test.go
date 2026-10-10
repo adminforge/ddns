@@ -1,12 +1,40 @@
 package service
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/adminforge/ddns/internal/model"
 	"github.com/adminforge/ddns/internal/store/memory"
 	"github.com/stretchr/testify/assert"
 )
+
+type mockFailingStore struct {
+	failGet bool
+	failSet bool
+	hosts   map[string]*model.Host
+}
+
+func (m *mockFailingStore) GetHost(name string) (*model.Host, error) {
+	if m.failGet {
+		return nil, errors.New("database connection failure")
+	}
+	if host, ok := m.hosts[name]; ok {
+		return host, nil
+	}
+	return nil, errors.New("Host does not exist")
+}
+
+func (m *mockFailingStore) SetHost(host *model.Host) error {
+	if m.failSet {
+		return errors.New("database write failure")
+	}
+	if m.hosts == nil {
+		m.hosts = make(map[string]*model.Host)
+	}
+	m.hosts[host.Hostname] = host
+	return nil
+}
 
 func TestDDNSService_IsHostnameAvailable(t *testing.T) {
 	store := memory.NewWithHosts(map[string]*model.Host{
@@ -59,6 +87,19 @@ func TestDDNSService_RegisterHost(t *testing.T) {
 	assert.Equal(t, host.Token, saved.Token)
 }
 
+func TestDDNSService_RegisterHost_SetHostError(t *testing.T) {
+	mockStore := &mockFailingStore{
+		failSet: true,
+		hosts:   make(map[string]*model.Host),
+	}
+	svc := NewDDNSService(mockStore)
+
+	host, err := svc.RegisterHost("newhost")
+	assert.Error(t, err)
+	assert.Equal(t, ErrCouldNotRegisterHost, err)
+	assert.Nil(t, host)
+}
+
 func TestDDNSService_UpdateHostIP(t *testing.T) {
 	store := memory.NewWithHosts(map[string]*model.Host{
 		"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
@@ -86,4 +127,19 @@ func TestDDNSService_UpdateHostIP(t *testing.T) {
 	saved, err := store.GetHost("myhost")
 	assert.NoError(t, err)
 	assert.Equal(t, "1.2.3.4", saved.Ip)
+}
+
+func TestDDNSService_UpdateHostIP_SetHostError(t *testing.T) {
+	mockStore := &mockFailingStore{
+		failSet: true,
+		hosts: map[string]*model.Host{
+			"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
+		},
+	}
+	svc := NewDDNSService(mockStore)
+
+	host, err := svc.UpdateHostIP("myhost", "correcttoken", "1.2.3.4")
+	assert.Error(t, err)
+	assert.Equal(t, ErrCouldNotUpdateHost, err)
+	assert.Nil(t, host)
 }

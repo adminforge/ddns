@@ -18,6 +18,7 @@ func setupTestBackend(t *testing.T) *http.Handler {
 		Domain:    ".example.org",
 		SOAFqdn:   "dns.example.org",
 		RecordTTL: 300,
+		Verbose:   true,
 	}
 	store := memory.NewWithHosts(map[string]*model.Host{
 		"myhost": {
@@ -120,4 +121,14 @@ func TestPDNSController_GetAllDomains_And_GetDomainInfo(t *testing.T) {
 	(*handler).ServeHTTP(w, req)
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"result":false}`, w.Body.String())
+}
+
+func TestSetupBackendRouter_WithoutVerbose(t *testing.T) {
+	cfg := &config.Config{
+		Domain:  ".example.org",
+		Verbose: false,
+	}
+	ctrl := NewPDNSController(cfg, nil)
+	router := SetupBackendRouter(cfg, ctrl)
+	assert.NotNil(t, router)
 }

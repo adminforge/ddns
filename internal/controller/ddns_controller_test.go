@@ -2,6 +2,7 @@ package controller
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,10 +15,34 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+type failingStore struct {
+	failSet bool
+	hosts   map[string]*model.Host
+}
+
+func (f *failingStore) GetHost(name string) (*model.Host, error) {
+	if host, ok := f.hosts[name]; ok {
+		return host, nil
+	}
+	return nil, errors.New("Host does not exist")
+}
+
+func (f *failingStore) SetHost(host *model.Host) error {
+	if f.failSet {
+		return errors.New("storage error")
+	}
+	if f.hosts == nil {
+		f.hosts = make(map[string]*model.Host)
+	}
+	f.hosts[host.Hostname] = host
+	return nil
+}
+
 func setupTestFrontend(t *testing.T) (*memory.MemoryStore, *http.Handler) {
 	cfg := &config.Config{
 		Domain:             ".example.org",
 		HostExpirationDays: 90,
+		Verbose:            true,
 	}
 	store := memory.NewWithHosts(map[string]*model.Host{
 		"existing": {
@@ -100,6 +125,21 @@ func TestDDNSController_New(t *testing.T) {
 	assert.Equal(t, "/update/brandnew/"+res["token"], res["update_link"])
 }
 
+func TestDDNSController_New_InternalError(t *testing.T) {
+	cfg := &config.Config{Domain: ".example.org"}
+	store := &failingStore{failSet: true}
+	svc := service.NewDDNSService(store)
+	ctrl := NewDDNSController(cfg, svc)
+	router := SetupFrontendRouter(cfg, ctrl, nil)
+
+	req, _ := http.NewRequest("GET", "/new/brandnew", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "Could not register host.")
+}
+
 func TestDDNSController_Update(t *testing.T) {
 	store, handler := setupTestFrontend(t)
 
@@ -148,4 +188,47 @@ func TestDDNSController_Update(t *testing.T) {
 
 	_ = json.Unmarshal(w.Body.Bytes(), &res)
 	assert.Equal(t, "5.6.7.8", res["current_ip"])
+}
+
+func TestDDNSController_Update_InvalidRemoteAddr(t *testing.T) {
+	_, handler := setupTestFrontend(t)
+
+	req, _ := http.NewRequest("GET", "/update/existing/secrettoken", nil)
+	req.RemoteAddr = "invalid_remote_addr"
+	w := httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "Your sender IP address is not in the right format")
+}
+
+func TestDDNSController_Update_InternalError(t *testing.T) {
+	cfg := &config.Config{Domain: ".example.org"}
+	store := &failingStore{
+		failSet: true,
+		hosts: map[string]*model.Host{
+			"existing": {Hostname: "existing", Ip: "127.0.0.1", Token: "secrettoken"},
+		},
+	}
+	svc := service.NewDDNSService(store)
+	ctrl := NewDDNSController(cfg, svc)
+	router := SetupFrontendRouter(cfg, ctrl, nil)
+
+	req, _ := http.NewRequest("GET", "/update/existing/secrettoken", nil)
+	req.RemoteAddr = "1.2.3.4:1234"
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "Could not update registered IP address")
+}
+
+func TestSetupFrontendRouter_WithoutVerbose(t *testing.T) {
+	cfg := &config.Config{
+		Domain:  ".example.org",
+		Verbose: false,
+	}
+	ctrl := NewDDNSController(cfg, nil)
+	router := SetupFrontendRouter(cfg, ctrl, nil)
+	assert.NotNil(t, router)
 }

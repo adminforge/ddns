@@ -13,11 +13,8 @@ import (
 
 var serviceConfig = &config.Config{}
 
-func init() {
-	serviceConfig.Initialize()
-}
-
 func main() {
+	serviceConfig.Initialize()
 	serviceConfig.Validate()
 
 	redisStore := redis.New(serviceConfig)

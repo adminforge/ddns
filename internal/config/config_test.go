@@ -1,11 +1,48 @@
 package config
 
 import (
+	"flag"
 	"os"
+	"os/exec"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
+
+func TestInitialize(t *testing.T) {
+	// Save and restore os.Args and flag.CommandLine
+	oldArgs := os.Args
+	oldCommandLine := flag.CommandLine
+	defer func() {
+		os.Args = oldArgs
+		flag.CommandLine = oldCommandLine
+	}()
+
+	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
+	os.Args = []string{
+		"ddns",
+		"--domain=cli.example.org",
+		"--soa_fqdn=dns.cli.example.org",
+		"--listen-backend=:9053",
+		"--listen-frontend=:9080",
+		"--redis=127.0.0.1:6380",
+		"--expiration-days=45",
+		"--dns-ttl=120",
+		"--verbose=true",
+	}
+
+	cfg := &Config{}
+	cfg.Initialize()
+
+	assert.Equal(t, "cli.example.org", cfg.Domain)
+	assert.Equal(t, "dns.cli.example.org", cfg.SOAFqdn)
+	assert.Equal(t, ":9053", cfg.ListenBackend)
+	assert.Equal(t, ":9080", cfg.ListenFrontend)
+	assert.Equal(t, "127.0.0.1:6380", cfg.RedisHost)
+	assert.Equal(t, 45, cfg.HostExpirationDays)
+	assert.Equal(t, 120, cfg.RecordTTL)
+	assert.True(t, cfg.Verbose)
+}
 
 func TestParseEnvConfig(t *testing.T) {
 	os.Setenv("DDNS_DOMAIN", "example.com")
@@ -52,10 +89,57 @@ func TestParseEnvConfig_InvalidTTL(t *testing.T) {
 }
 
 func TestValidate_FormatDomain(t *testing.T) {
-	cfg := &Config{
+	// Domain without leading dot
+	cfg1 := &Config{
 		Domain:  "example.org",
 		SOAFqdn: "dns.example.org",
 	}
-	cfg.Validate()
-	assert.Equal(t, ".example.org", cfg.Domain)
+	cfg1.Validate()
+	assert.Equal(t, ".example.org", cfg1.Domain)
+
+	// Domain already with leading dot
+	cfg2 := &Config{
+		Domain:  ".example.org",
+		SOAFqdn: "dns.example.org",
+	}
+	cfg2.Validate()
+	assert.Equal(t, ".example.org", cfg2.Domain)
+}
+
+func TestValidate_MissingDomain(t *testing.T) {
+	if os.Getenv("TEST_FATAL_MISSING_DOMAIN") == "1" {
+		cfg := &Config{
+			Domain:  "",
+			SOAFqdn: "dns.example.org",
+		}
+		cfg.Validate()
+		return
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run=TestValidate_MissingDomain")
+	cmd.Env = append(os.Environ(), "TEST_FATAL_MISSING_DOMAIN=1")
+	err := cmd.Run()
+	if e, ok := err.(*exec.ExitError); ok && !e.Success() {
+		return
+	}
+	t.Fatalf("process ran with err %v, want exit status 1", err)
+}
+
+func TestValidate_MissingSOAFqdn(t *testing.T) {
+	if os.Getenv("TEST_FATAL_MISSING_SOA") == "1" {
+		cfg := &Config{
+			Domain:  "example.org",
+			SOAFqdn: "",
+		}
+		cfg.Validate()
+		return
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run=TestValidate_MissingSOAFqdn")
+	cmd.Env = append(os.Environ(), "TEST_FATAL_MISSING_SOA=1")
+	err := cmd.Run()
+	if e, ok := err.(*exec.ExitError); ok && !e.Success() {
+		return
+	}
+	t.Fatalf("process ran with err %v, want exit status 1", err)
 }
