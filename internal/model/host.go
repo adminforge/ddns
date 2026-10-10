@@ -1,11 +1,14 @@
-package shared
+package model
 
 import (
 	"crypto/sha1"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 )
+
+var hostnameRegex = regexp.MustCompile(`^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?)$`)
 
 type Host struct {
 	Hostname string `redis:"-"`
@@ -22,15 +25,11 @@ func (h *Host) GenerateAndSetToken() {
 }
 
 func (h *Host) IsIPv4() bool {
-	if strings.Contains(h.Ip, ".") {
-		return true
-	}
-
-	return false
+	return strings.Contains(h.Ip, ".")
 }
 
-type HostBackend interface {
-	GetHost(string) (*Host, error)
-
-	SetHost(*Host) error
+func IsValidHostname(host string) (string, bool) {
+	valid := hostnameRegex.MatchString(host)
+	host = strings.ToLower(host)
+	return host, valid
 }

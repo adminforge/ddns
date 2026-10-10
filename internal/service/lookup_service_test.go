@@ -1,63 +1,45 @@
-package backend
+package service
 
 import (
-	"errors"
 	"testing"
 
-	"github.com/adminforge/ddns/internal/shared"
+	"github.com/adminforge/ddns/internal/config"
+	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/store/memory"
 	"github.com/stretchr/testify/assert"
 )
 
-type testHostBackend struct {
-	hosts map[string]*shared.Host
-}
-
-func (b *testHostBackend) GetHost(hostname string) (*shared.Host, error) {
-	host, ok := b.hosts[hostname]
-	if ok {
-		return host, nil
-	} else {
-		return nil, errors.New("Host not found.")
-	}
-}
-
-func (b *testHostBackend) SetHost(host *shared.Host) error {
-	b.hosts[host.Hostname] = host
-	return nil
-}
-
-func buildLookup(domain string) (*shared.Config, *testHostBackend, *HostLookup) {
-	config := &shared.Config{
-		Verbose: false,
-		Domain:  domain,
-		SOAFqdn: "dns" + domain,
+func buildLookup(domain string) (*config.Config, *memory.MemoryStore, *LookupService) {
+	cfg := &config.Config{
+		Verbose:   false,
+		Domain:    domain,
+		SOAFqdn:   "dns" + domain,
+		RecordTTL: 300,
 	}
 
-	hosts := &testHostBackend{
-		hosts: map[string]*shared.Host{
-			"www": {
-				Hostname: "www",
-				Ip:       "10.11.12.13",
-				Token:    "abcdef",
-			},
-			"v4": {
-				Hostname: "v4",
-				Ip:       "10.10.10.10",
-				Token:    "ghijkl",
-			},
-			"v6": {
-				Hostname: "v6",
-				Ip:       "2001:db8:85a3::8a2e:370:7334",
-				Token:    "ghijkl",
-			},
+	hosts := memory.NewWithHosts(map[string]*model.Host{
+		"www": {
+			Hostname: "www",
+			Ip:       "10.11.12.13",
+			Token:    "abcdef",
 		},
-	}
+		"v4": {
+			Hostname: "v4",
+			Ip:       "10.10.10.10",
+			Token:    "ghijkl",
+		},
+		"v6": {
+			Hostname: "v6",
+			Ip:       "2001:db8:85a3::8a2e:370:7334",
+			Token:    "ghijkl",
+		},
+	})
 
-	return config, hosts, &HostLookup{config, hosts}
+	return cfg, hosts, NewLookupService(cfg, hosts)
 }
 
-func buildRequest(queryName, queryType string) *Request {
-	return &Request{
+func buildRequest(queryName, queryType string) *model.Request {
+	return &model.Request{
 		QType: queryType,
 		QName: queryName,
 	}
@@ -151,4 +133,17 @@ func TestRequestHandling(t *testing.T) {
 	response, err = lookup.Lookup(buildRequest("v6.example.org", "A"))
 	assert.NotNil(t, err)
 	assert.Nil(t, response)
+
+	// Invalid query type
+	response, err = lookup.Lookup(buildRequest("v6.example.org", "TXT"))
+	assert.Error(t, err)
+	assert.Nil(t, response)
+}
+
+func TestGetZoneDomain(t *testing.T) {
+	lookup1 := NewLookupService(&config.Config{Domain: "example.org"}, nil)
+	assert.Equal(t, "example.org.", lookup1.GetZoneDomain())
+
+	lookup2 := NewLookupService(&config.Config{Domain: ".example.org."}, nil)
+	assert.Equal(t, "example.org.", lookup2.GetZoneDomain())
 }

@@ -1,0 +1,151 @@
+package controller
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/adminforge/ddns/internal/config"
+	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/service"
+	"github.com/adminforge/ddns/internal/store/memory"
+	"github.com/adminforge/ddns/internal/view"
+	"github.com/stretchr/testify/assert"
+)
+
+func setupTestFrontend(t *testing.T) (*memory.MemoryStore, *http.Handler) {
+	cfg := &config.Config{
+		Domain:             ".example.org",
+		HostExpirationDays: 90,
+	}
+	store := memory.NewWithHosts(map[string]*model.Host{
+		"existing": {
+			Hostname: "existing",
+			Ip:       "127.0.0.1",
+			Token:    "secrettoken",
+		},
+	})
+	svc := service.NewDDNSService(store)
+	ctrl := NewDDNSController(cfg, svc)
+
+	tmpl, err := view.BuildTemplate()
+	assert.NoError(t, err)
+
+	router := SetupFrontendRouter(cfg, ctrl, tmpl)
+	var handler http.Handler = router
+	return store, &handler
+}
+
+func TestDDNSController_Index(t *testing.T) {
+	_, handler := setupTestFrontend(t)
+
+	req, _ := http.NewRequest("GET", "/", nil)
+	w := httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), ".example.org")
+	assert.Contains(t, w.Body.String(), "Dynamic DNS Service")
+}
+
+func TestDDNSController_Available(t *testing.T) {
+	_, handler := setupTestFrontend(t)
+
+	// Existing host -> not available
+	req, _ := http.NewRequest("GET", "/available/existing", nil)
+	w := httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var res map[string]bool
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	assert.False(t, res["available"])
+
+	// Free host -> available
+	req, _ = http.NewRequest("GET", "/available/freehost", nil)
+	w = httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	assert.True(t, res["available"])
+}
+
+func TestDDNSController_New(t *testing.T) {
+	_, handler := setupTestFrontend(t)
+
+	// Invalid hostname -> 404
+	req, _ := http.NewRequest("GET", "/new/invalid..host", nil)
+	w := httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+
+	// Existing hostname -> 403
+	req, _ = http.NewRequest("GET", "/new/existing", nil)
+	w = httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+
+	// Valid new hostname -> 200
+	req, _ = http.NewRequest("GET", "/new/brandnew", nil)
+	w = httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	var res map[string]string
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	assert.Equal(t, "brandnew", res["hostname"])
+	assert.NotEmpty(t, res["token"])
+	assert.Equal(t, "/update/brandnew/"+res["token"], res["update_link"])
+}
+
+func TestDDNSController_Update(t *testing.T) {
+	store, handler := setupTestFrontend(t)
+
+	// Invalid hostname -> 404
+	req, _ := http.NewRequest("GET", "/update/invalid..host/secrettoken", nil)
+	req.RemoteAddr = "1.2.3.4:1234"
+	w := httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+
+	// Unknown host -> 404
+	req, _ = http.NewRequest("GET", "/update/unknown/secrettoken", nil)
+	req.RemoteAddr = "1.2.3.4:1234"
+	w = httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+
+	// Wrong token -> 403
+	req, _ = http.NewRequest("GET", "/update/existing/wrongtoken", nil)
+	req.RemoteAddr = "1.2.3.4:1234"
+	w = httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+
+	// Valid update with RemoteAddr -> 200
+	req, _ = http.NewRequest("GET", "/update/existing/secrettoken", nil)
+	req.RemoteAddr = "1.2.3.4:1234"
+	w = httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	var res map[string]string
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	assert.Equal(t, "1.2.3.4", res["current_ip"])
+	assert.Equal(t, "Successfully updated", res["status"])
+
+	saved, _ := store.GetHost("existing")
+	assert.Equal(t, "1.2.3.4", saved.Ip)
+
+	// Valid update with X-Forwarded-For -> 200
+	req, _ = http.NewRequest("GET", "/update/existing/secrettoken", nil)
+	req.Header.Set("X-Forwarded-For", "5.6.7.8")
+	w = httptest.NewRecorder()
+	(*handler).ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	assert.Equal(t, "5.6.7.8", res["current_ip"])
+}

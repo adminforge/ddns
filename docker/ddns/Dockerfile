@@ -17,11 +17,11 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . ./
-COPY --from=sass /theme/custom.tmpl* ./internal/templates/custom.tmpl
+COPY --from=sass /theme/custom.tmpl* ./internal/view/templates/custom.tmpl
 
 RUN ls 
 
-RUN CGO_ENABLED=0 GOOS=linux go build -o ddns
+RUN CGO_ENABLED=0 GOOS=linux go build -o ddns ./cmd/ddns
 
 FROM gcr.io/distroless/static-debian12 AS run
 

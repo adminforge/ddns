@@ -1,4 +1,4 @@
-package shared
+package config
 
 import (
 	"flag"
@@ -50,7 +50,6 @@ func (c *Config) Initialize() {
 }
 
 func (c *Config) Validate() {
-
 	if c.Domain == "" {
 		log.Fatal("You have to supply the domain via --domain=DOMAIN")
 	} else if !strings.HasPrefix(c.Domain, ".") {
@@ -93,5 +92,4 @@ func parseEnvConfig(cfg *Config) {
 		}
 		cfg.RecordTTL = ttlInt
 	}
-
 }
