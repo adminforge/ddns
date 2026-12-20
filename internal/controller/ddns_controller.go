@@ -47,7 +47,7 @@ func (ctrl *DDNSController) New(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			return
 		}
-		if errors.Is(err, service.ErrHostAlreadyRegistered) {
+		if errors.Is(err, service.ErrHostAlreadyRegistered) || errors.Is(err, service.ErrHostnameNotAvailable) {
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 			return
 		}
@@ -80,7 +80,7 @@ func (ctrl *DDNSController) Update(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			return
 		}
-		if errors.Is(err, service.ErrInvalidToken) {
+		if errors.Is(err, service.ErrInvalidToken) || errors.Is(err, service.ErrHostnameBlocked) {
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 			return
 		}

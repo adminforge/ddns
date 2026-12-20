@@ -178,3 +178,26 @@ func TestGetZoneDomain(t *testing.T) {
 	lookup2 := NewLookupService(&config.Config{Domain: ".example.org."}, nil)
 	assert.Equal(t, "example.org.", lookup2.GetZoneDomain())
 }
+
+func TestBlockedHostnames(t *testing.T) {
+	c, _, lookup := buildLookup(".example.org")
+	c.BlockedHostnames = map[string]bool{"www": true}
+
+	for _, qtype := range []string{"A", "AAAA", "ANY"} {
+		response, err := lookup.Lookup(buildRequest("www.example.org", qtype))
+		assert.NotNil(t, err)
+		assert.Nil(t, response)
+	}
+
+	response, err := lookup.Lookup(buildRequest("WwW.eXaMPlE.oRg", "A"))
+	assert.NotNil(t, err)
+	assert.Nil(t, response)
+
+	response, err = lookup.Lookup(buildRequest("v4.example.org", "A"))
+	assert.Nil(t, err)
+	assert.Equal(t, "10.10.10.10", response.Content)
+
+	response, err = lookup.Lookup(buildRequest("example.org", "SOA"))
+	assert.Nil(t, err)
+	assert.NotNil(t, response)
+}

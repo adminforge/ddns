@@ -40,6 +40,10 @@ func (l *LookupService) Lookup(request *model.Request) (*model.Response, error) 
 			return nil, err
 		}
 
+		if l.config.IsHostnameBlocked(hostname) {
+			return nil, errors.New("Hostname is blocked.")
+		}
+
 		var host *model.Host
 		if host, err = l.hosts.GetHost(hostname); err != nil {
 			return nil, err

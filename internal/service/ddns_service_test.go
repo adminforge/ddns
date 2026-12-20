@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/model"
 	"github.com/adminforge/ddns/internal/store/memory"
 	"github.com/stretchr/testify/assert"
@@ -40,7 +41,7 @@ func TestDDNSService_IsHostnameAvailable(t *testing.T) {
 	store := memory.NewWithHosts(map[string]*model.Host{
 		"taken": {Hostname: "taken", Ip: "1.1.1.1", Token: "tok"},
 	})
-	svc := NewDDNSService(store)
+	svc := NewDDNSService(&config.Config{}, store)
 
 	// Invalid hostname
 	avail, _, err := svc.IsHostnameAvailable("-invalid")
@@ -64,7 +65,7 @@ func TestDDNSService_RegisterHost(t *testing.T) {
 	store := memory.NewWithHosts(map[string]*model.Host{
 		"taken": {Hostname: "taken", Ip: "1.1.1.1", Token: "tok"},
 	})
-	svc := NewDDNSService(store)
+	svc := NewDDNSService(&config.Config{}, store)
 
 	// Invalid hostname
 	_, err := svc.RegisterHost("invalid.domain")
@@ -92,7 +93,7 @@ func TestDDNSService_RegisterHost_SetHostError(t *testing.T) {
 		failSet: true,
 		hosts:   make(map[string]*model.Host),
 	}
-	svc := NewDDNSService(mockStore)
+	svc := NewDDNSService(&config.Config{}, mockStore)
 
 	host, err := svc.RegisterHost("newhost")
 	assert.Error(t, err)
@@ -104,7 +105,7 @@ func TestDDNSService_UpdateHostIP(t *testing.T) {
 	store := memory.NewWithHosts(map[string]*model.Host{
 		"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
 	})
-	svc := NewDDNSService(store)
+	svc := NewDDNSService(&config.Config{}, store)
 
 	// Invalid hostname
 	_, err := svc.UpdateHostIP("my..host", "correcttoken", "1.2.3.4")
@@ -136,7 +137,7 @@ func TestDDNSService_UpdateHostIP_SetHostError(t *testing.T) {
 			"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
 		},
 	}
-	svc := NewDDNSService(mockStore)
+	svc := NewDDNSService(&config.Config{}, mockStore)
 
 	host, err := svc.UpdateHostIP("myhost", "correcttoken", "1.2.3.4")
 	assert.Error(t, err)

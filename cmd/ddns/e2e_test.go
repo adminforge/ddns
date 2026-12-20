@@ -36,7 +36,7 @@ func TestEndToEnd_DynamicDNS_Workflow(t *testing.T) {
 	tmpl, err := view.BuildTemplate()
 	require.NoError(t, err)
 
-	ddnsSvc := service.NewDDNSService(redisStore)
+	ddnsSvc := service.NewDDNSService(cfg, redisStore)
 	lookupSvc := service.NewLookupService(cfg, redisStore)
 
 	ddnsCtrl := controller.NewDDNSController(cfg, ddnsSvc)

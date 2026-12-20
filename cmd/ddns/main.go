@@ -25,7 +25,7 @@ func main() {
 		log.Fatalf("Failed to parse templates: %v", err)
 	}
 
-	ddnsService := service.NewDDNSService(redisStore)
+	ddnsService := service.NewDDNSService(serviceConfig, redisStore)
 	lookupService := service.NewLookupService(serviceConfig, redisStore)
 
 	ddnsCtrl := controller.NewDDNSController(serviceConfig, ddnsService)

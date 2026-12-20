@@ -51,7 +51,7 @@ func setupTestFrontend(t *testing.T) (*memory.MemoryStore, *http.Handler) {
 			Token:    "secrettoken",
 		},
 	})
-	svc := service.NewDDNSService(store)
+	svc := service.NewDDNSService(cfg, store)
 	ctrl := NewDDNSController(cfg, svc)
 
 	tmpl, err := view.BuildTemplate()
@@ -128,7 +128,7 @@ func TestDDNSController_New(t *testing.T) {
 func TestDDNSController_New_InternalError(t *testing.T) {
 	cfg := &config.Config{Domain: ".example.org"}
 	store := &failingStore{failSet: true}
-	svc := service.NewDDNSService(store)
+	svc := service.NewDDNSService(cfg, store)
 	ctrl := NewDDNSController(cfg, svc)
 	router := SetupFrontendRouter(cfg, ctrl, nil)
 
@@ -210,7 +210,7 @@ func TestDDNSController_Update_InternalError(t *testing.T) {
 			"existing": {Hostname: "existing", Ip: "127.0.0.1", Token: "secrettoken"},
 		},
 	}
-	svc := service.NewDDNSService(store)
+	svc := service.NewDDNSService(cfg, store)
 	ctrl := NewDDNSController(cfg, svc)
 	router := SetupFrontendRouter(cfg, ctrl, nil)
 
@@ -231,4 +231,36 @@ func TestSetupFrontendRouter_WithoutVerbose(t *testing.T) {
 	ctrl := NewDDNSController(cfg, nil)
 	router := SetupFrontendRouter(cfg, ctrl, nil)
 	assert.NotNil(t, router)
+}
+
+func TestDDNSController_BlockedHostnames(t *testing.T) {
+	tests := []struct {
+		name       string
+		path       string
+		wantStatus int
+		wantBody   string
+	}{
+		{"available", "/available/phishing", http.StatusOK, `{"available":false}`},
+		{"new", "/new/phishing", http.StatusForbidden, `{"error":"This hostname is not available for registration."}`},
+		{"update", "/update/abused/abusedtoken", http.StatusForbidden, `{"error":"This hostname has been blocked."}`},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := &config.Config{
+				Domain:           ".example.org",
+				BlockedHostnames: map[string]bool{"abused": true, "phishing": true},
+			}
+			store := memory.NewWithHosts(map[string]*model.Host{
+				"abused": {Hostname: "abused", Ip: "127.0.0.1", Token: "abusedtoken"},
+			})
+			router := SetupFrontendRouter(cfg, NewDDNSController(cfg, service.NewDDNSService(cfg, store)), nil)
+
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.path, nil))
+
+			assert.Equal(t, tc.wantStatus, w.Code)
+			assert.JSONEq(t, tc.wantBody, w.Body.String())
+		})
+	}
 }

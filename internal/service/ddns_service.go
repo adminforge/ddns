@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 
+	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/model"
 )
 
@@ -13,21 +14,29 @@ var (
 	ErrHostNotFoundOrExpired = errors.New("This hostname has not been registered or is expired.")
 	ErrInvalidToken          = errors.New("You have supplied the wrong token to manipulate this host")
 	ErrCouldNotUpdateHost    = errors.New("Could not update registered IP address")
+	ErrHostnameNotAvailable  = errors.New("This hostname is not available for registration.")
+	ErrHostnameBlocked       = errors.New("This hostname has been blocked.")
 )
 
 type DDNSService struct {
-	hosts model.HostRepository
+	config *config.Config
+	hosts  model.HostRepository
 }
 
-func NewDDNSService(hosts model.HostRepository) *DDNSService {
+func NewDDNSService(config *config.Config, hosts model.HostRepository) *DDNSService {
 	return &DDNSService{
-		hosts: hosts,
+		config: config,
+		hosts:  hosts,
 	}
 }
 
 func (s *DDNSService) IsHostnameAvailable(rawHostname string) (bool, string, error) {
 	hostname, valid := model.IsValidHostname(rawHostname)
 	if !valid {
+		return false, hostname, nil
+	}
+
+	if s.config.IsHostnameBlocked(hostname) {
 		return false, hostname, nil
 	}
 
@@ -40,6 +49,10 @@ func (s *DDNSService) RegisterHost(rawHostname string) (*model.Host, error) {
 	hostname, valid := model.IsValidHostname(rawHostname)
 	if !valid {
 		return nil, ErrInvalidHostname
+	}
+
+	if s.config.IsHostnameBlocked(hostname) {
+		return nil, ErrHostnameNotAvailable
 	}
 
 	if _, err := s.hosts.GetHost(hostname); err == nil {
@@ -63,6 +76,10 @@ func (s *DDNSService) UpdateHostIP(rawHostname, token, ip string) (*model.Host, 
 	hostname, valid := model.IsValidHostname(rawHostname)
 	if !valid {
 		return nil, ErrInvalidHostname
+	}
+
+	if s.config.IsHostnameBlocked(hostname) {
+		return nil, ErrHostnameBlocked
 	}
 
 	host, err := s.hosts.GetHost(hostname)
