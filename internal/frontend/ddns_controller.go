@@ -1,4 +1,4 @@
-package controller
+package frontend
 
 import (
 	"errors"
@@ -7,16 +7,15 @@ import (
 	"net/http"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/adminforge/ddns/internal/service"
 	"github.com/gin-gonic/gin"
 )
 
 type DDNSController struct {
 	config  *config.Config
-	service *service.DDNSService
+	service *DDNSService
 }
 
-func NewDDNSController(cfg *config.Config, svc *service.DDNSService) *DDNSController {
+func NewDDNSController(cfg *config.Config, svc *DDNSService) *DDNSController {
 	return &DDNSController{
 		config:  cfg,
 		service: svc,
@@ -43,11 +42,11 @@ func (ctrl *DDNSController) New(c *gin.Context) {
 	hostname := c.Params.ByName("hostname")
 	host, err := ctrl.service.RegisterHost(hostname)
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidHostname) {
+		if errors.Is(err, ErrInvalidHostname) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			return
 		}
-		if errors.Is(err, service.ErrHostAlreadyRegistered) || errors.Is(err, service.ErrHostnameNotAvailable) {
+		if errors.Is(err, ErrHostAlreadyRegistered) || errors.Is(err, ErrHostnameNotAvailable) {
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 			return
 		}
@@ -76,11 +75,11 @@ func (ctrl *DDNSController) Update(c *gin.Context) {
 
 	_, err = ctrl.service.UpdateHostIP(hostname, token, ip)
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidHostname) || errors.Is(err, service.ErrHostNotFoundOrExpired) {
+		if errors.Is(err, ErrInvalidHostname) || errors.Is(err, ErrHostNotFoundOrExpired) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			return
 		}
-		if errors.Is(err, service.ErrInvalidToken) || errors.Is(err, service.ErrHostnameBlocked) {
+		if errors.Is(err, ErrInvalidToken) || errors.Is(err, ErrHostnameBlocked) {
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 			return
 		}

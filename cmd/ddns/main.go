@@ -5,11 +5,9 @@ import (
 	"net/http"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/adminforge/ddns/internal/controller"
 	"github.com/adminforge/ddns/internal/dnsbackend"
+	"github.com/adminforge/ddns/internal/frontend"
 	"github.com/adminforge/ddns/internal/redis"
-	"github.com/adminforge/ddns/internal/service"
-	"github.com/adminforge/ddns/internal/view"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -22,16 +20,16 @@ func main() {
 	redisStore := redis.New(serviceConfig)
 	defer redisStore.Close()
 
-	tmpl, err := view.BuildTemplate()
+	tmpl, err := frontend.BuildTemplate()
 	if err != nil {
 		log.Fatalf("Failed to parse templates: %v", err)
 	}
 
-	ddnsService := service.NewDDNSService(serviceConfig, redisStore)
+	ddnsService := frontend.NewDDNSService(serviceConfig, redisStore)
 
-	ddnsCtrl := controller.NewDDNSController(serviceConfig, ddnsService)
+	ddnsCtrl := frontend.NewDDNSController(serviceConfig, ddnsService)
 
-	frontendRouter := controller.SetupFrontendRouter(serviceConfig, ddnsCtrl, tmpl)
+	frontendRouter := frontend.SetupFrontendRouter(serviceConfig, ddnsCtrl, tmpl)
 	backendHandler := dnsbackend.NewHandler(serviceConfig, redisStore)
 
 	var group errgroup.Group

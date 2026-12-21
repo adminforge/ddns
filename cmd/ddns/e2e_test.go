@@ -7,11 +7,9 @@ import (
 	"testing"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/adminforge/ddns/internal/controller"
 	"github.com/adminforge/ddns/internal/dnsbackend"
+	"github.com/adminforge/ddns/internal/frontend"
 	"github.com/adminforge/ddns/internal/redis"
-	"github.com/adminforge/ddns/internal/service"
-	"github.com/adminforge/ddns/internal/view"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,14 +31,14 @@ func TestEndToEnd_DynamicDNS_Workflow(t *testing.T) {
 	redisStore := redis.New(cfg)
 	defer redisStore.Close()
 
-	tmpl, err := view.BuildTemplate()
+	tmpl, err := frontend.BuildTemplate()
 	require.NoError(t, err)
 
-	ddnsSvc := service.NewDDNSService(cfg, redisStore)
+	ddnsSvc := frontend.NewDDNSService(cfg, redisStore)
 
-	ddnsCtrl := controller.NewDDNSController(cfg, ddnsSvc)
+	ddnsCtrl := frontend.NewDDNSController(cfg, ddnsSvc)
 
-	frontendRouter := controller.SetupFrontendRouter(cfg, ddnsCtrl, tmpl)
+	frontendRouter := frontend.SetupFrontendRouter(cfg, ddnsCtrl, tmpl)
 	backendRouter := dnsbackend.NewHandler(cfg, redisStore)
 
 	// 1. Initial homepage check

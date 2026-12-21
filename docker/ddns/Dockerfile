@@ -17,7 +17,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . ./
-COPY --from=sass /theme/custom.tmpl* ./internal/view/templates/custom.tmpl
+COPY --from=sass /theme/custom.tmpl* ./internal/frontend/templates/custom.tmpl
 
 RUN ls 
 

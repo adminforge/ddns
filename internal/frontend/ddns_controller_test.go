@@ -1,4 +1,4 @@
-package controller
+package frontend
 
 import (
 	"encoding/json"
@@ -10,8 +10,6 @@ import (
 	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/host"
 	"github.com/adminforge/ddns/internal/host/hostfake"
-	"github.com/adminforge/ddns/internal/service"
-	"github.com/adminforge/ddns/internal/view"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -28,10 +26,10 @@ func setupTestFrontend(t *testing.T) (*hostfake.Store, *http.Handler) {
 			Token:    "secrettoken",
 		},
 	})
-	svc := service.NewDDNSService(cfg, store)
+	svc := NewDDNSService(cfg, store)
 	ctrl := NewDDNSController(cfg, svc)
 
-	tmpl, err := view.BuildTemplate()
+	tmpl, err := BuildTemplate()
 	assert.NoError(t, err)
 
 	router := SetupFrontendRouter(cfg, ctrl, tmpl)
@@ -106,7 +104,7 @@ func TestDDNSController_New_InternalError(t *testing.T) {
 	cfg := &config.Config{Domain: ".example.org"}
 	store := hostfake.New(nil)
 	store.SetErr = errors.New("storage error")
-	svc := service.NewDDNSService(cfg, store)
+	svc := NewDDNSService(cfg, store)
 	ctrl := NewDDNSController(cfg, svc)
 	router := SetupFrontendRouter(cfg, ctrl, nil)
 
@@ -186,7 +184,7 @@ func TestDDNSController_Update_InternalError(t *testing.T) {
 		"existing": {Hostname: "existing", Ip: "127.0.0.1", Token: "secrettoken"},
 	})
 	store.SetErr = errors.New("storage error")
-	svc := service.NewDDNSService(cfg, store)
+	svc := NewDDNSService(cfg, store)
 	ctrl := NewDDNSController(cfg, svc)
 	router := SetupFrontendRouter(cfg, ctrl, nil)
 
@@ -230,7 +228,7 @@ func TestDDNSController_BlockedHostnames(t *testing.T) {
 			store := hostfake.New(map[string]*host.Host{
 				"abused": {Hostname: "abused", Ip: "127.0.0.1", Token: "abusedtoken"},
 			})
-			router := SetupFrontendRouter(cfg, NewDDNSController(cfg, service.NewDDNSService(cfg, store)), nil)
+			router := SetupFrontendRouter(cfg, NewDDNSController(cfg, NewDDNSService(cfg, store)), nil)
 
 			w := httptest.NewRecorder()
 			router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.path, nil))
