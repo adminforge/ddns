@@ -8,7 +8,7 @@ import (
 
 	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/controller"
-	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/dnsbackend"
 	"github.com/adminforge/ddns/internal/redis"
 	"github.com/adminforge/ddns/internal/service"
 	"github.com/adminforge/ddns/internal/view"
@@ -37,13 +37,11 @@ func TestEndToEnd_DynamicDNS_Workflow(t *testing.T) {
 	require.NoError(t, err)
 
 	ddnsSvc := service.NewDDNSService(cfg, redisStore)
-	lookupSvc := service.NewLookupService(cfg, redisStore)
 
 	ddnsCtrl := controller.NewDDNSController(cfg, ddnsSvc)
-	pdnsCtrl := controller.NewPDNSController(cfg, lookupSvc)
 
 	frontendRouter := controller.SetupFrontendRouter(cfg, ddnsCtrl, tmpl)
-	backendRouter := controller.SetupBackendRouter(cfg, pdnsCtrl)
+	backendRouter := dnsbackend.NewHandler(cfg, redisStore)
 
 	// 1. Initial homepage check
 	reqIndex, _ := http.NewRequest("GET", "/", nil)
@@ -91,7 +89,10 @@ func TestEndToEnd_DynamicDNS_Workflow(t *testing.T) {
 	assert.Equal(t, http.StatusOK, wLookup1.Code)
 
 	var lookupRes struct {
-		Result []model.Response `json:"result"`
+		Result []struct {
+			QType   string `json:"qtype"`
+			Content string `json:"content"`
+		} `json:"result"`
 	}
 	err = json.Unmarshal(wLookup1.Body.Bytes(), &lookupRes)
 	require.NoError(t, err)

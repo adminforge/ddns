@@ -29,21 +29,3 @@ func SetupFrontendRouter(cfg *config.Config, ctrl *DDNSController, tmpl *templat
 
 	return r
 }
-
-// SetupBackendRouter creates and configures the Gin router for the PowerDNS Remote Backend HTTP API.
-func SetupBackendRouter(cfg *config.Config, ctrl *PDNSController) *gin.Engine {
-	r := gin.New()
-	r.Use(gin.Recovery())
-
-	if cfg.Verbose {
-		r.Use(gin.Logger())
-	}
-
-	r.GET("/dnsapi/lookup/:qname/:qtype", ctrl.Lookup)
-	r.GET("/dnsapi/getDomainMetadata/:name/:kind", ctrl.GetDomainMetadata)
-	r.GET("/dnsapi/getAllDomainMetadata/:name", ctrl.GetAllDomainMetadata)
-	r.GET("/dnsapi/getAllDomains", ctrl.GetAllDomains)
-	r.GET("/dnsapi/getDomainInfo/:name", ctrl.GetDomainInfo)
-
-	return r
-}

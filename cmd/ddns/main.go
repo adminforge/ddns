@@ -2,9 +2,11 @@ package main
 
 import (
 	"log"
+	"net/http"
 
 	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/controller"
+	"github.com/adminforge/ddns/internal/dnsbackend"
 	"github.com/adminforge/ddns/internal/redis"
 	"github.com/adminforge/ddns/internal/service"
 	"github.com/adminforge/ddns/internal/view"
@@ -26,18 +28,16 @@ func main() {
 	}
 
 	ddnsService := service.NewDDNSService(serviceConfig, redisStore)
-	lookupService := service.NewLookupService(serviceConfig, redisStore)
 
 	ddnsCtrl := controller.NewDDNSController(serviceConfig, ddnsService)
-	pdnsCtrl := controller.NewPDNSController(serviceConfig, lookupService)
 
 	frontendRouter := controller.SetupFrontendRouter(serviceConfig, ddnsCtrl, tmpl)
-	backendRouter := controller.SetupBackendRouter(serviceConfig, pdnsCtrl)
+	backendHandler := dnsbackend.NewHandler(serviceConfig, redisStore)
 
 	var group errgroup.Group
 
 	group.Go(func() error {
-		return backendRouter.Run(serviceConfig.ListenBackend)
+		return http.ListenAndServe(serviceConfig.ListenBackend, backendHandler)
 	})
 
 	group.Go(func() error {
