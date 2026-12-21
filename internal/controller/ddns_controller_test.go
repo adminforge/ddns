@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/host"
 	"github.com/adminforge/ddns/internal/service"
 	"github.com/adminforge/ddns/internal/store/memory"
 	"github.com/adminforge/ddns/internal/view"
@@ -17,24 +17,24 @@ import (
 
 type failingStore struct {
 	failSet bool
-	hosts   map[string]*model.Host
+	hosts   map[string]*host.Host
 }
 
-func (f *failingStore) GetHost(name string) (*model.Host, error) {
+func (f *failingStore) GetHost(name string) (*host.Host, error) {
 	if host, ok := f.hosts[name]; ok {
 		return host, nil
 	}
 	return nil, errors.New("Host does not exist")
 }
 
-func (f *failingStore) SetHost(host *model.Host) error {
+func (f *failingStore) SetHost(h *host.Host) error {
 	if f.failSet {
 		return errors.New("storage error")
 	}
 	if f.hosts == nil {
-		f.hosts = make(map[string]*model.Host)
+		f.hosts = make(map[string]*host.Host)
 	}
-	f.hosts[host.Hostname] = host
+	f.hosts[h.Hostname] = h
 	return nil
 }
 
@@ -44,7 +44,7 @@ func setupTestFrontend(t *testing.T) (*memory.MemoryStore, *http.Handler) {
 		HostExpirationDays: 90,
 		Verbose:            true,
 	}
-	store := memory.NewWithHosts(map[string]*model.Host{
+	store := memory.NewWithHosts(map[string]*host.Host{
 		"existing": {
 			Hostname: "existing",
 			Ip:       "127.0.0.1",
@@ -206,7 +206,7 @@ func TestDDNSController_Update_InternalError(t *testing.T) {
 	cfg := &config.Config{Domain: ".example.org"}
 	store := &failingStore{
 		failSet: true,
-		hosts: map[string]*model.Host{
+		hosts: map[string]*host.Host{
 			"existing": {Hostname: "existing", Ip: "127.0.0.1", Token: "secrettoken"},
 		},
 	}
@@ -251,7 +251,7 @@ func TestDDNSController_BlockedHostnames(t *testing.T) {
 				Domain:           ".example.org",
 				BlockedHostnames: map[string]bool{"abused": true, "phishing": true},
 			}
-			store := memory.NewWithHosts(map[string]*model.Host{
+			store := memory.NewWithHosts(map[string]*host.Host{
 				"abused": {Hostname: "abused", Ip: "127.0.0.1", Token: "abusedtoken"},
 			})
 			router := SetupFrontendRouter(cfg, NewDDNSController(cfg, service.NewDDNSService(cfg, store)), nil)

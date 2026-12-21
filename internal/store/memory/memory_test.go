@@ -3,7 +3,7 @@ package memory
 import (
 	"testing"
 
-	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/host"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -13,7 +13,7 @@ func TestMemoryStore(t *testing.T) {
 	_, err := store.GetHost("nonexistent")
 	assert.Error(t, err)
 
-	host := &model.Host{
+	host := &host.Host{
 		Hostname: "test",
 		Ip:       "1.2.3.4",
 		Token:    "mytoken",
@@ -28,7 +28,7 @@ func TestMemoryStore(t *testing.T) {
 }
 
 func TestNewWithHosts(t *testing.T) {
-	initial := map[string]*model.Host{
+	initial := map[string]*host.Host{
 		"h1": {Hostname: "h1", Ip: "1.1.1.1", Token: "t1"},
 	}
 	store := NewWithHosts(initial)

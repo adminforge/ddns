@@ -7,15 +7,16 @@ import (
 	"time"
 
 	"github.com/adminforge/ddns/internal/config"
+	"github.com/adminforge/ddns/internal/host"
 	"github.com/adminforge/ddns/internal/model"
 )
 
 type LookupService struct {
 	config *config.Config
-	hosts  model.HostRepository
+	hosts  host.Store
 }
 
-func NewLookupService(config *config.Config, hosts model.HostRepository) *LookupService {
+func NewLookupService(config *config.Config, hosts host.Store) *LookupService {
 	return &LookupService{
 		config: config,
 		hosts:  hosts,
@@ -44,7 +45,7 @@ func (l *LookupService) Lookup(request *model.Request) (*model.Response, error) 
 			return nil, errors.New("Hostname is blocked.")
 		}
 
-		var host *model.Host
+		var host *host.Host
 		if host, err = l.hosts.GetHost(hostname); err != nil {
 			return nil, err
 		}

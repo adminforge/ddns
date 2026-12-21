@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/host"
 	redigo "github.com/gomodule/redigo/redis"
 )
 
@@ -41,11 +41,11 @@ func (r *RedisStore) Close() error {
 	return r.pool.Close()
 }
 
-func (r *RedisStore) GetHost(name string) (*model.Host, error) {
+func (r *RedisStore) GetHost(name string) (*host.Host, error) {
 	conn := r.pool.Get()
 	defer conn.Close()
 
-	host := model.Host{Hostname: name}
+	host := host.Host{Hostname: name}
 
 	var err error
 	var data []interface{}
@@ -65,7 +65,7 @@ func (r *RedisStore) GetHost(name string) (*model.Host, error) {
 	return &host, nil
 }
 
-func (r *RedisStore) SetHost(host *model.Host) error {
+func (r *RedisStore) SetHost(host *host.Host) error {
 	conn := r.pool.Get()
 	defer conn.Close()
 

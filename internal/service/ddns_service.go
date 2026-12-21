@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/host"
 )
 
 var (
@@ -20,10 +20,10 @@ var (
 
 type DDNSService struct {
 	config *config.Config
-	hosts  model.HostRepository
+	hosts  host.Store
 }
 
-func NewDDNSService(config *config.Config, hosts model.HostRepository) *DDNSService {
+func NewDDNSService(config *config.Config, hosts host.Store) *DDNSService {
 	return &DDNSService{
 		config: config,
 		hosts:  hosts,
@@ -31,7 +31,7 @@ func NewDDNSService(config *config.Config, hosts model.HostRepository) *DDNSServ
 }
 
 func (s *DDNSService) IsHostnameAvailable(rawHostname string) (bool, string, error) {
-	hostname, valid := model.IsValidHostname(rawHostname)
+	hostname, valid := host.IsValidHostname(rawHostname)
 	if !valid {
 		return false, hostname, nil
 	}
@@ -45,8 +45,8 @@ func (s *DDNSService) IsHostnameAvailable(rawHostname string) (bool, string, err
 	return available, hostname, nil
 }
 
-func (s *DDNSService) RegisterHost(rawHostname string) (*model.Host, error) {
-	hostname, valid := model.IsValidHostname(rawHostname)
+func (s *DDNSService) RegisterHost(rawHostname string) (*host.Host, error) {
+	hostname, valid := host.IsValidHostname(rawHostname)
 	if !valid {
 		return nil, ErrInvalidHostname
 	}
@@ -59,7 +59,7 @@ func (s *DDNSService) RegisterHost(rawHostname string) (*model.Host, error) {
 		return nil, ErrHostAlreadyRegistered
 	}
 
-	host := &model.Host{
+	host := &host.Host{
 		Hostname: hostname,
 		Ip:       "127.0.0.1",
 	}
@@ -72,8 +72,8 @@ func (s *DDNSService) RegisterHost(rawHostname string) (*model.Host, error) {
 	return host, nil
 }
 
-func (s *DDNSService) UpdateHostIP(rawHostname, token, ip string) (*model.Host, error) {
-	hostname, valid := model.IsValidHostname(rawHostname)
+func (s *DDNSService) UpdateHostIP(rawHostname, token, ip string) (*host.Host, error) {
+	hostname, valid := host.IsValidHostname(rawHostname)
 	if !valid {
 		return nil, ErrInvalidHostname
 	}

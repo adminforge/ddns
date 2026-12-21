@@ -1,4 +1,4 @@
-package model
+package host
 
 import (
 	"crypto/sha1"
@@ -32,4 +32,9 @@ func IsValidHostname(host string) (string, bool) {
 	valid := hostnameRegex.MatchString(host)
 	host = strings.ToLower(host)
 	return host, valid
+}
+
+type Store interface {
+	GetHost(hostname string) (*Host, error)
+	SetHost(host *Host) error
 }

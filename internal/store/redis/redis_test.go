@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/host"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,7 +34,7 @@ func TestRedisStore_SetAndGetHost(t *testing.T) {
 	store := New(cfg)
 	defer store.Close()
 
-	host := &model.Host{
+	host := &host.Host{
 		Hostname: "testhost",
 		Ip:       "192.168.1.100",
 		Token:    "secret-token-123",
@@ -85,7 +85,7 @@ func TestRedisStore_ConnectionErrors(t *testing.T) {
 	// Close miniredis immediately to force connection errors
 	s.Close()
 
-	host := &model.Host{
+	host := &host.Host{
 		Hostname: "failhost",
 		Ip:       "1.1.1.1",
 		Token:    "tok",
@@ -149,7 +149,7 @@ func TestRedisStore_ConcurrentAccess(t *testing.T) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			h := &model.Host{
+			h := &host.Host{
 				Hostname: "concurrenthost",
 				Ip:       "10.0.0.1",
 				Token:    "token",

@@ -4,22 +4,22 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/adminforge/ddns/internal/model"
+	"github.com/adminforge/ddns/internal/host"
 )
 
 type MemoryStore struct {
 	mu    sync.RWMutex
-	hosts map[string]*model.Host
+	hosts map[string]*host.Host
 }
 
 func New() *MemoryStore {
 	return &MemoryStore{
-		hosts: make(map[string]*model.Host),
+		hosts: make(map[string]*host.Host),
 	}
 }
 
-func NewWithHosts(hosts map[string]*model.Host) *MemoryStore {
-	copied := make(map[string]*model.Host, len(hosts))
+func NewWithHosts(hosts map[string]*host.Host) *MemoryStore {
+	copied := make(map[string]*host.Host, len(hosts))
 	for k, v := range hosts {
 		copied[k] = v
 	}
@@ -28,7 +28,7 @@ func NewWithHosts(hosts map[string]*model.Host) *MemoryStore {
 	}
 }
 
-func (m *MemoryStore) GetHost(hostname string) (*model.Host, error) {
+func (m *MemoryStore) GetHost(hostname string) (*host.Host, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -39,7 +39,7 @@ func (m *MemoryStore) GetHost(hostname string) (*model.Host, error) {
 	return host, nil
 }
 
-func (m *MemoryStore) SetHost(host *model.Host) error {
+func (m *MemoryStore) SetHost(host *host.Host) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
