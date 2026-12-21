@@ -5,8 +5,8 @@ import (
 
 	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/controller"
+	"github.com/adminforge/ddns/internal/redis"
 	"github.com/adminforge/ddns/internal/service"
-	"github.com/adminforge/ddns/internal/store/redis"
 	"github.com/adminforge/ddns/internal/view"
 	"golang.org/x/sync/errgroup"
 )

@@ -9,42 +9,19 @@ import (
 
 	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/host"
+	"github.com/adminforge/ddns/internal/host/hostfake"
 	"github.com/adminforge/ddns/internal/service"
-	"github.com/adminforge/ddns/internal/store/memory"
 	"github.com/adminforge/ddns/internal/view"
 	"github.com/stretchr/testify/assert"
 )
 
-type failingStore struct {
-	failSet bool
-	hosts   map[string]*host.Host
-}
-
-func (f *failingStore) GetHost(name string) (*host.Host, error) {
-	if host, ok := f.hosts[name]; ok {
-		return host, nil
-	}
-	return nil, errors.New("Host does not exist")
-}
-
-func (f *failingStore) SetHost(h *host.Host) error {
-	if f.failSet {
-		return errors.New("storage error")
-	}
-	if f.hosts == nil {
-		f.hosts = make(map[string]*host.Host)
-	}
-	f.hosts[h.Hostname] = h
-	return nil
-}
-
-func setupTestFrontend(t *testing.T) (*memory.MemoryStore, *http.Handler) {
+func setupTestFrontend(t *testing.T) (*hostfake.Store, *http.Handler) {
 	cfg := &config.Config{
 		Domain:             ".example.org",
 		HostExpirationDays: 90,
 		Verbose:            true,
 	}
-	store := memory.NewWithHosts(map[string]*host.Host{
+	store := hostfake.New(map[string]*host.Host{
 		"existing": {
 			Hostname: "existing",
 			Ip:       "127.0.0.1",
@@ -127,7 +104,8 @@ func TestDDNSController_New(t *testing.T) {
 
 func TestDDNSController_New_InternalError(t *testing.T) {
 	cfg := &config.Config{Domain: ".example.org"}
-	store := &failingStore{failSet: true}
+	store := hostfake.New(nil)
+	store.SetErr = errors.New("storage error")
 	svc := service.NewDDNSService(cfg, store)
 	ctrl := NewDDNSController(cfg, svc)
 	router := SetupFrontendRouter(cfg, ctrl, nil)
@@ -204,12 +182,10 @@ func TestDDNSController_Update_InvalidRemoteAddr(t *testing.T) {
 
 func TestDDNSController_Update_InternalError(t *testing.T) {
 	cfg := &config.Config{Domain: ".example.org"}
-	store := &failingStore{
-		failSet: true,
-		hosts: map[string]*host.Host{
-			"existing": {Hostname: "existing", Ip: "127.0.0.1", Token: "secrettoken"},
-		},
-	}
+	store := hostfake.New(map[string]*host.Host{
+		"existing": {Hostname: "existing", Ip: "127.0.0.1", Token: "secrettoken"},
+	})
+	store.SetErr = errors.New("storage error")
 	svc := service.NewDDNSService(cfg, store)
 	ctrl := NewDDNSController(cfg, svc)
 	router := SetupFrontendRouter(cfg, ctrl, nil)
@@ -251,7 +227,7 @@ func TestDDNSController_BlockedHostnames(t *testing.T) {
 				Domain:           ".example.org",
 				BlockedHostnames: map[string]bool{"abused": true, "phishing": true},
 			}
-			store := memory.NewWithHosts(map[string]*host.Host{
+			store := hostfake.New(map[string]*host.Host{
 				"abused": {Hostname: "abused", Ip: "127.0.0.1", Token: "abusedtoken"},
 			})
 			router := SetupFrontendRouter(cfg, NewDDNSController(cfg, service.NewDDNSService(cfg, store)), nil)

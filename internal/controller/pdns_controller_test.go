@@ -8,9 +8,9 @@ import (
 
 	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/host"
+	"github.com/adminforge/ddns/internal/host/hostfake"
 	"github.com/adminforge/ddns/internal/model"
 	"github.com/adminforge/ddns/internal/service"
-	"github.com/adminforge/ddns/internal/store/memory"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -21,7 +21,7 @@ func setupTestBackend(t *testing.T) *http.Handler {
 		RecordTTL: 300,
 		Verbose:   true,
 	}
-	store := memory.NewWithHosts(map[string]*host.Host{
+	store := hostfake.New(map[string]*host.Host{
 		"myhost": {
 			Hostname: "myhost",
 			Ip:       "10.0.0.1",

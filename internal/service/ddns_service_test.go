@@ -6,39 +6,12 @@ import (
 
 	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/host"
-	"github.com/adminforge/ddns/internal/store/memory"
+	"github.com/adminforge/ddns/internal/host/hostfake"
 	"github.com/stretchr/testify/assert"
 )
 
-type mockFailingStore struct {
-	failGet bool
-	failSet bool
-	hosts   map[string]*host.Host
-}
-
-func (m *mockFailingStore) GetHost(name string) (*host.Host, error) {
-	if m.failGet {
-		return nil, errors.New("database connection failure")
-	}
-	if host, ok := m.hosts[name]; ok {
-		return host, nil
-	}
-	return nil, errors.New("Host does not exist")
-}
-
-func (m *mockFailingStore) SetHost(h *host.Host) error {
-	if m.failSet {
-		return errors.New("database write failure")
-	}
-	if m.hosts == nil {
-		m.hosts = make(map[string]*host.Host)
-	}
-	m.hosts[h.Hostname] = h
-	return nil
-}
-
 func TestDDNSService_IsHostnameAvailable(t *testing.T) {
-	store := memory.NewWithHosts(map[string]*host.Host{
+	store := hostfake.New(map[string]*host.Host{
 		"taken": {Hostname: "taken", Ip: "1.1.1.1", Token: "tok"},
 	})
 	svc := NewDDNSService(&config.Config{}, store)
@@ -62,7 +35,7 @@ func TestDDNSService_IsHostnameAvailable(t *testing.T) {
 }
 
 func TestDDNSService_RegisterHost(t *testing.T) {
-	store := memory.NewWithHosts(map[string]*host.Host{
+	store := hostfake.New(map[string]*host.Host{
 		"taken": {Hostname: "taken", Ip: "1.1.1.1", Token: "tok"},
 	})
 	svc := NewDDNSService(&config.Config{}, store)
@@ -89,10 +62,8 @@ func TestDDNSService_RegisterHost(t *testing.T) {
 }
 
 func TestDDNSService_RegisterHost_SetHostError(t *testing.T) {
-	mockStore := &mockFailingStore{
-		failSet: true,
-		hosts:   make(map[string]*host.Host),
-	}
+	mockStore := hostfake.New(nil)
+	mockStore.SetErr = errors.New("database write failure")
 	svc := NewDDNSService(&config.Config{}, mockStore)
 
 	host, err := svc.RegisterHost("newhost")
@@ -102,7 +73,7 @@ func TestDDNSService_RegisterHost_SetHostError(t *testing.T) {
 }
 
 func TestDDNSService_UpdateHostIP(t *testing.T) {
-	store := memory.NewWithHosts(map[string]*host.Host{
+	store := hostfake.New(map[string]*host.Host{
 		"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
 	})
 	svc := NewDDNSService(&config.Config{}, store)
@@ -131,12 +102,10 @@ func TestDDNSService_UpdateHostIP(t *testing.T) {
 }
 
 func TestDDNSService_UpdateHostIP_SetHostError(t *testing.T) {
-	mockStore := &mockFailingStore{
-		failSet: true,
-		hosts: map[string]*host.Host{
-			"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
-		},
-	}
+	mockStore := hostfake.New(map[string]*host.Host{
+		"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
+	})
+	mockStore.SetErr = errors.New("database write failure")
 	svc := NewDDNSService(&config.Config{}, mockStore)
 
 	host, err := svc.UpdateHostIP("myhost", "correcttoken", "1.2.3.4")

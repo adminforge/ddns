@@ -5,12 +5,12 @@ import (
 
 	"github.com/adminforge/ddns/internal/config"
 	"github.com/adminforge/ddns/internal/host"
+	"github.com/adminforge/ddns/internal/host/hostfake"
 	"github.com/adminforge/ddns/internal/model"
-	"github.com/adminforge/ddns/internal/store/memory"
 	"github.com/stretchr/testify/assert"
 )
 
-func buildLookup(domain string) (*config.Config, *memory.MemoryStore, *LookupService) {
+func buildLookup(domain string) (*config.Config, *hostfake.Store, *LookupService) {
 	cfg := &config.Config{
 		Verbose:   false,
 		Domain:    domain,
@@ -18,7 +18,7 @@ func buildLookup(domain string) (*config.Config, *memory.MemoryStore, *LookupSer
 		RecordTTL: 300,
 	}
 
-	hosts := memory.NewWithHosts(map[string]*host.Host{
+	hosts := hostfake.New(map[string]*host.Host{
 		"www": {
 			Hostname: "www",
 			Ip:       "10.11.12.13",

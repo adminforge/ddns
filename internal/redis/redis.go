@@ -9,13 +9,13 @@ import (
 	redigo "github.com/gomodule/redigo/redis"
 )
 
-type RedisStore struct {
+type Store struct {
 	expirationSeconds int
 	pool              *redigo.Pool
 }
 
-func New(cfg *config.Config) *RedisStore {
-	return &RedisStore{
+func New(cfg *config.Config) *Store {
+	return &Store{
 		expirationSeconds: cfg.HostExpirationDays * 24 * 60 * 60,
 		pool: &redigo.Pool{
 			MaxIdle:     3,
@@ -37,11 +37,11 @@ func New(cfg *config.Config) *RedisStore {
 	}
 }
 
-func (r *RedisStore) Close() error {
+func (r *Store) Close() error {
 	return r.pool.Close()
 }
 
-func (r *RedisStore) GetHost(name string) (*host.Host, error) {
+func (r *Store) GetHost(name string) (*host.Host, error) {
 	conn := r.pool.Get()
 	defer conn.Close()
 
@@ -65,7 +65,7 @@ func (r *RedisStore) GetHost(name string) (*host.Host, error) {
 	return &host, nil
 }
 
-func (r *RedisStore) SetHost(host *host.Host) error {
+func (r *Store) SetHost(host *host.Host) error {
 	conn := r.pool.Get()
 	defer conn.Close()
 
