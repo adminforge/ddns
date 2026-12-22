@@ -31,14 +31,8 @@ func TestEndToEnd_DynamicDNS_Workflow(t *testing.T) {
 	redisStore := redis.New(cfg)
 	defer redisStore.Close()
 
-	tmpl, err := frontend.BuildTemplate()
+	frontendRouter, err := frontend.NewHandler(cfg, redisStore)
 	require.NoError(t, err)
-
-	ddnsSvc := frontend.NewDDNSService(cfg, redisStore)
-
-	ddnsCtrl := frontend.NewDDNSController(cfg, ddnsSvc)
-
-	frontendRouter := frontend.SetupFrontendRouter(cfg, ddnsCtrl, tmpl)
 	backendRouter := dnsbackend.NewHandler(cfg, redisStore)
 
 	// 1. Initial homepage check

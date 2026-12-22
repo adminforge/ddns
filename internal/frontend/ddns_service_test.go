@@ -101,6 +101,41 @@ func TestDDNSService_UpdateHostIP(t *testing.T) {
 	assert.Equal(t, "1.2.3.4", saved.Ip)
 }
 
+func TestDDNSService_BlockedHostnames(t *testing.T) {
+	store := hostfake.New(map[string]*host.Host{
+		"abused": {Hostname: "abused", Ip: "127.0.0.1", Token: "abusedtoken"},
+	})
+	svc := NewDDNSService(&config.Config{BlockedHostnames: map[string]bool{"abused": true, "phishing": true}}, store)
+
+	avail, _, err := svc.IsHostnameAvailable("phishing")
+	assert.NoError(t, err)
+	assert.False(t, avail)
+
+	_, err = svc.RegisterHost("phishing")
+	assert.Equal(t, ErrHostnameNotAvailable, err)
+
+	_, err = svc.UpdateHostIP("abused", "abusedtoken", "1.2.3.4")
+	assert.Equal(t, ErrHostnameBlocked, err)
+}
+
+func TestDDNSService_HostnamesIgnoreCase(t *testing.T) {
+	store := hostfake.New(map[string]*host.Host{
+		"taken": {Hostname: "taken", Ip: "1.1.1.1", Token: "tok"},
+	})
+	svc := NewDDNSService(&config.Config{}, store)
+
+	avail, _, err := svc.IsHostnameAvailable("TAKEN")
+	assert.NoError(t, err)
+	assert.False(t, avail)
+
+	registered, err := svc.RegisterHost("NewHost")
+	assert.NoError(t, err)
+	assert.Equal(t, "newhost", registered.Hostname)
+
+	_, err = svc.UpdateHostIP("TAKEN", "tok", "1.2.3.4")
+	assert.NoError(t, err)
+}
+
 func TestDDNSService_UpdateHostIP_SetHostError(t *testing.T) {
 	mockStore := hostfake.New(map[string]*host.Host{
 		"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},

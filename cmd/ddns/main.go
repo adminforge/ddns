@@ -20,16 +20,10 @@ func main() {
 	redisStore := redis.New(serviceConfig)
 	defer redisStore.Close()
 
-	tmpl, err := frontend.BuildTemplate()
+	frontendHandler, err := frontend.NewHandler(serviceConfig, redisStore)
 	if err != nil {
-		log.Fatalf("Failed to parse templates: %v", err)
+		log.Fatalf("Failed to set up the frontend: %v", err)
 	}
-
-	ddnsService := frontend.NewDDNSService(serviceConfig, redisStore)
-
-	ddnsCtrl := frontend.NewDDNSController(serviceConfig, ddnsService)
-
-	frontendRouter := frontend.SetupFrontendRouter(serviceConfig, ddnsCtrl, tmpl)
 	backendHandler := dnsbackend.NewHandler(serviceConfig, redisStore)
 
 	var group errgroup.Group
@@ -39,7 +33,7 @@ func main() {
 	})
 
 	group.Go(func() error {
-		return frontendRouter.Run(serviceConfig.ListenFrontend)
+		return http.ListenAndServe(serviceConfig.ListenFrontend, frontendHandler)
 	})
 
 	if err := group.Wait(); err != nil {
