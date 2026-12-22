@@ -42,15 +42,7 @@ func (ctrl *ddnsController) New(c *gin.Context) {
 	hostname := c.Params.ByName("hostname")
 	host, err := ctrl.service.RegisterHost(hostname)
 	if err != nil {
-		if errors.Is(err, errInvalidHostname) {
-			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-			return
-		}
-		if errors.Is(err, errHostAlreadyRegistered) || errors.Is(err, errHostnameNotAvailable) {
-			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
-			return
-		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -75,15 +67,7 @@ func (ctrl *ddnsController) Update(c *gin.Context) {
 
 	_, err = ctrl.service.UpdateHostIP(hostname, token, ip)
 	if err != nil {
-		if errors.Is(err, errInvalidHostname) || errors.Is(err, errHostNotFoundOrExpired) {
-			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-			return
-		}
-		if errors.Is(err, errInvalidToken) || errors.Is(err, errHostnameBlocked) {
-			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
-			return
-		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -91,6 +75,18 @@ func (ctrl *ddnsController) Update(c *gin.Context) {
 		"current_ip": ip,
 		"status":     "Successfully updated",
 	})
+}
+
+func statusFor(err error) int {
+	switch {
+	case errors.Is(err, errInvalidHostname), errors.Is(err, errHostNotFoundOrExpired):
+		return http.StatusNotFound
+	case errors.Is(err, errHostAlreadyRegistered), errors.Is(err, errHostnameNotAvailable),
+		errors.Is(err, errInvalidToken), errors.Is(err, errHostnameBlocked):
+		return http.StatusForbidden
+	default:
+		return http.StatusBadRequest
+	}
 }
 
 func extractRemoteAddr(req *http.Request) (string, error) {
