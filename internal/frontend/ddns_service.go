@@ -30,19 +30,18 @@ func newDDNSService(config *config.Config, hosts host.Store) *ddnsService {
 	}
 }
 
-func (s *ddnsService) IsHostnameAvailable(rawHostname string) (bool, string, error) {
+func (s *ddnsService) IsHostnameAvailable(rawHostname string) bool {
 	hostname, valid := host.IsValidHostname(rawHostname)
 	if !valid {
-		return false, hostname, nil
+		return false
 	}
 
 	if s.config.IsHostnameBlocked(hostname) {
-		return false, hostname, nil
+		return false
 	}
 
 	_, err := s.hosts.GetHost(hostname)
-	available := (err != nil)
-	return available, hostname, nil
+	return err != nil
 }
 
 func (s *ddnsService) RegisterHost(rawHostname string) (*host.Host, error) {
@@ -59,17 +58,17 @@ func (s *ddnsService) RegisterHost(rawHostname string) (*host.Host, error) {
 		return nil, errHostAlreadyRegistered
 	}
 
-	host := &host.Host{
+	h := &host.Host{
 		Hostname: hostname,
 		Ip:       "127.0.0.1",
 	}
-	host.GenerateAndSetToken()
+	h.GenerateAndSetToken()
 
-	if err := s.hosts.SetHost(host); err != nil {
+	if err := s.hosts.SetHost(h); err != nil {
 		return nil, errCouldNotRegisterHost
 	}
 
-	return host, nil
+	return h, nil
 }
 
 func (s *ddnsService) UpdateHostIP(rawHostname, token, ip string) (*host.Host, error) {
@@ -82,19 +81,19 @@ func (s *ddnsService) UpdateHostIP(rawHostname, token, ip string) (*host.Host, e
 		return nil, errHostnameBlocked
 	}
 
-	host, err := s.hosts.GetHost(hostname)
+	h, err := s.hosts.GetHost(hostname)
 	if err != nil {
 		return nil, errHostNotFoundOrExpired
 	}
 
-	if host.Token != token {
+	if h.Token != token {
 		return nil, errInvalidToken
 	}
 
-	host.Ip = ip
-	if err := s.hosts.SetHost(host); err != nil {
+	h.Ip = ip
+	if err := s.hosts.SetHost(h); err != nil {
 		return nil, errCouldNotUpdateHost
 	}
 
-	return host, nil
+	return h, nil
 }

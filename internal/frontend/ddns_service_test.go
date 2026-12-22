@@ -17,21 +17,13 @@ func TestDDNSService_IsHostnameAvailable(t *testing.T) {
 	svc := newDDNSService(&config.Config{}, store)
 
 	// Invalid hostname
-	avail, _, err := svc.IsHostnameAvailable("-invalid")
-	assert.NoError(t, err)
-	assert.False(t, avail)
+	assert.False(t, svc.IsHostnameAvailable("-invalid"))
 
 	// Taken hostname
-	avail, name, err := svc.IsHostnameAvailable("taken")
-	assert.NoError(t, err)
-	assert.False(t, avail)
-	assert.Equal(t, "taken", name)
+	assert.False(t, svc.IsHostnameAvailable("taken"))
 
 	// Available hostname
-	avail, name, err = svc.IsHostnameAvailable("free-host")
-	assert.NoError(t, err)
-	assert.True(t, avail)
-	assert.Equal(t, "free-host", name)
+	assert.True(t, svc.IsHostnameAvailable("free-host"))
 }
 
 func TestDDNSService_RegisterHost(t *testing.T) {
@@ -107,11 +99,9 @@ func TestDDNSService_BlockedHostnames(t *testing.T) {
 	})
 	svc := newDDNSService(&config.Config{BlockedHostnames: map[string]bool{"abused": true, "phishing": true}}, store)
 
-	avail, _, err := svc.IsHostnameAvailable("phishing")
-	assert.NoError(t, err)
-	assert.False(t, avail)
+	assert.False(t, svc.IsHostnameAvailable("phishing"))
 
-	_, err = svc.RegisterHost("phishing")
+	_, err := svc.RegisterHost("phishing")
 	assert.Equal(t, errHostnameNotAvailable, err)
 
 	_, err = svc.UpdateHostIP("abused", "abusedtoken", "1.2.3.4")
@@ -124,9 +114,7 @@ func TestDDNSService_HostnamesIgnoreCase(t *testing.T) {
 	})
 	svc := newDDNSService(&config.Config{}, store)
 
-	avail, _, err := svc.IsHostnameAvailable("TAKEN")
-	assert.NoError(t, err)
-	assert.False(t, avail)
+	assert.False(t, svc.IsHostnameAvailable("TAKEN"))
 
 	registered, err := svc.RegisterHost("NewHost")
 	assert.NoError(t, err)

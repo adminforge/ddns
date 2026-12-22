@@ -31,7 +31,7 @@ func (ctrl *ddnsController) Index(c *gin.Context) {
 
 func (ctrl *ddnsController) Available(c *gin.Context) {
 	hostname := c.Params.ByName("hostname")
-	available, _, _ := ctrl.service.IsHostnameAvailable(hostname)
+	available := ctrl.service.IsHostnameAvailable(hostname)
 
 	c.JSON(http.StatusOK, gin.H{
 		"available": available,
@@ -40,16 +40,16 @@ func (ctrl *ddnsController) Available(c *gin.Context) {
 
 func (ctrl *ddnsController) New(c *gin.Context) {
 	hostname := c.Params.ByName("hostname")
-	host, err := ctrl.service.RegisterHost(hostname)
+	h, err := ctrl.service.RegisterHost(hostname)
 	if err != nil {
 		c.JSON(statusFor(err), gin.H{"error": err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"hostname":    host.Hostname,
-		"token":       host.Token,
-		"update_link": fmt.Sprintf("/update/%s/%s", host.Hostname, host.Token),
+		"hostname":    h.Hostname,
+		"token":       h.Token,
+		"update_link": fmt.Sprintf("/update/%s/%s", h.Hostname, h.Token),
 	})
 }
 

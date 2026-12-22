@@ -28,10 +28,7 @@ func setupFrontendRouter(cfg *config.Config, ctrl *ddnsController, tmpl *templat
 		r.Use(gin.Logger())
 	}
 
-	if tmpl != nil {
-		r.SetHTMLTemplate(tmpl)
-	}
-
+	r.SetHTMLTemplate(tmpl)
 	r.Static("/static", "/app/static/")
 
 	r.GET("/", ctrl.Index)
