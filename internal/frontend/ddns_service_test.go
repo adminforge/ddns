@@ -14,7 +14,7 @@ func TestDDNSService_IsHostnameAvailable(t *testing.T) {
 	store := hostfake.New(map[string]*host.Host{
 		"taken": {Hostname: "taken", Ip: "1.1.1.1", Token: "tok"},
 	})
-	svc := NewDDNSService(&config.Config{}, store)
+	svc := newDDNSService(&config.Config{}, store)
 
 	// Invalid hostname
 	avail, _, err := svc.IsHostnameAvailable("-invalid")
@@ -38,15 +38,15 @@ func TestDDNSService_RegisterHost(t *testing.T) {
 	store := hostfake.New(map[string]*host.Host{
 		"taken": {Hostname: "taken", Ip: "1.1.1.1", Token: "tok"},
 	})
-	svc := NewDDNSService(&config.Config{}, store)
+	svc := newDDNSService(&config.Config{}, store)
 
 	// Invalid hostname
 	_, err := svc.RegisterHost("invalid.domain")
-	assert.Equal(t, ErrInvalidHostname, err)
+	assert.Equal(t, errInvalidHostname, err)
 
 	// Already registered
 	_, err = svc.RegisterHost("taken")
-	assert.Equal(t, ErrHostAlreadyRegistered, err)
+	assert.Equal(t, errHostAlreadyRegistered, err)
 
 	// Successful registration
 	host, err := svc.RegisterHost("newhost")
@@ -64,11 +64,11 @@ func TestDDNSService_RegisterHost(t *testing.T) {
 func TestDDNSService_RegisterHost_SetHostError(t *testing.T) {
 	mockStore := hostfake.New(nil)
 	mockStore.SetErr = errors.New("database write failure")
-	svc := NewDDNSService(&config.Config{}, mockStore)
+	svc := newDDNSService(&config.Config{}, mockStore)
 
 	host, err := svc.RegisterHost("newhost")
 	assert.Error(t, err)
-	assert.Equal(t, ErrCouldNotRegisterHost, err)
+	assert.Equal(t, errCouldNotRegisterHost, err)
 	assert.Nil(t, host)
 }
 
@@ -76,19 +76,19 @@ func TestDDNSService_UpdateHostIP(t *testing.T) {
 	store := hostfake.New(map[string]*host.Host{
 		"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
 	})
-	svc := NewDDNSService(&config.Config{}, store)
+	svc := newDDNSService(&config.Config{}, store)
 
 	// Invalid hostname
 	_, err := svc.UpdateHostIP("my..host", "correcttoken", "1.2.3.4")
-	assert.Equal(t, ErrInvalidHostname, err)
+	assert.Equal(t, errInvalidHostname, err)
 
 	// Host not found
 	_, err = svc.UpdateHostIP("unknown", "correcttoken", "1.2.3.4")
-	assert.Equal(t, ErrHostNotFoundOrExpired, err)
+	assert.Equal(t, errHostNotFoundOrExpired, err)
 
 	// Wrong token
 	_, err = svc.UpdateHostIP("myhost", "wrongtoken", "1.2.3.4")
-	assert.Equal(t, ErrInvalidToken, err)
+	assert.Equal(t, errInvalidToken, err)
 
 	// Successful update
 	host, err := svc.UpdateHostIP("myhost", "correcttoken", "1.2.3.4")
@@ -105,24 +105,24 @@ func TestDDNSService_BlockedHostnames(t *testing.T) {
 	store := hostfake.New(map[string]*host.Host{
 		"abused": {Hostname: "abused", Ip: "127.0.0.1", Token: "abusedtoken"},
 	})
-	svc := NewDDNSService(&config.Config{BlockedHostnames: map[string]bool{"abused": true, "phishing": true}}, store)
+	svc := newDDNSService(&config.Config{BlockedHostnames: map[string]bool{"abused": true, "phishing": true}}, store)
 
 	avail, _, err := svc.IsHostnameAvailable("phishing")
 	assert.NoError(t, err)
 	assert.False(t, avail)
 
 	_, err = svc.RegisterHost("phishing")
-	assert.Equal(t, ErrHostnameNotAvailable, err)
+	assert.Equal(t, errHostnameNotAvailable, err)
 
 	_, err = svc.UpdateHostIP("abused", "abusedtoken", "1.2.3.4")
-	assert.Equal(t, ErrHostnameBlocked, err)
+	assert.Equal(t, errHostnameBlocked, err)
 }
 
 func TestDDNSService_HostnamesIgnoreCase(t *testing.T) {
 	store := hostfake.New(map[string]*host.Host{
 		"taken": {Hostname: "taken", Ip: "1.1.1.1", Token: "tok"},
 	})
-	svc := NewDDNSService(&config.Config{}, store)
+	svc := newDDNSService(&config.Config{}, store)
 
 	avail, _, err := svc.IsHostnameAvailable("TAKEN")
 	assert.NoError(t, err)
@@ -141,10 +141,10 @@ func TestDDNSService_UpdateHostIP_SetHostError(t *testing.T) {
 		"myhost": {Hostname: "myhost", Ip: "127.0.0.1", Token: "correcttoken"},
 	})
 	mockStore.SetErr = errors.New("database write failure")
-	svc := NewDDNSService(&config.Config{}, mockStore)
+	svc := newDDNSService(&config.Config{}, mockStore)
 
 	host, err := svc.UpdateHostIP("myhost", "correcttoken", "1.2.3.4")
 	assert.Error(t, err)
-	assert.Equal(t, ErrCouldNotUpdateHost, err)
+	assert.Equal(t, errCouldNotUpdateHost, err)
 	assert.Nil(t, host)
 }

@@ -10,26 +10,26 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type DDNSController struct {
+type ddnsController struct {
 	config  *config.Config
-	service *DDNSService
+	service *ddnsService
 }
 
-func NewDDNSController(cfg *config.Config, svc *DDNSService) *DDNSController {
-	return &DDNSController{
+func newDDNSController(cfg *config.Config, svc *ddnsService) *ddnsController {
+	return &ddnsController{
 		config:  cfg,
 		service: svc,
 	}
 }
 
-func (ctrl *DDNSController) Index(c *gin.Context) {
+func (ctrl *ddnsController) Index(c *gin.Context) {
 	c.HTML(http.StatusOK, "index.tmpl", gin.H{
 		"domain":     ctrl.config.Domain,
 		"expiration": ctrl.config.HostExpirationDays,
 	})
 }
 
-func (ctrl *DDNSController) Available(c *gin.Context) {
+func (ctrl *ddnsController) Available(c *gin.Context) {
 	hostname := c.Params.ByName("hostname")
 	available, _, _ := ctrl.service.IsHostnameAvailable(hostname)
 
@@ -38,15 +38,15 @@ func (ctrl *DDNSController) Available(c *gin.Context) {
 	})
 }
 
-func (ctrl *DDNSController) New(c *gin.Context) {
+func (ctrl *ddnsController) New(c *gin.Context) {
 	hostname := c.Params.ByName("hostname")
 	host, err := ctrl.service.RegisterHost(hostname)
 	if err != nil {
-		if errors.Is(err, ErrInvalidHostname) {
+		if errors.Is(err, errInvalidHostname) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			return
 		}
-		if errors.Is(err, ErrHostAlreadyRegistered) || errors.Is(err, ErrHostnameNotAvailable) {
+		if errors.Is(err, errHostAlreadyRegistered) || errors.Is(err, errHostnameNotAvailable) {
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 			return
 		}
@@ -61,7 +61,7 @@ func (ctrl *DDNSController) New(c *gin.Context) {
 	})
 }
 
-func (ctrl *DDNSController) Update(c *gin.Context) {
+func (ctrl *ddnsController) Update(c *gin.Context) {
 	hostname := c.Params.ByName("hostname")
 	token := c.Params.ByName("token")
 
@@ -75,11 +75,11 @@ func (ctrl *DDNSController) Update(c *gin.Context) {
 
 	_, err = ctrl.service.UpdateHostIP(hostname, token, ip)
 	if err != nil {
-		if errors.Is(err, ErrInvalidHostname) || errors.Is(err, ErrHostNotFoundOrExpired) {
+		if errors.Is(err, errInvalidHostname) || errors.Is(err, errHostNotFoundOrExpired) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			return
 		}
-		if errors.Is(err, ErrInvalidToken) || errors.Is(err, ErrHostnameBlocked) {
+		if errors.Is(err, errInvalidToken) || errors.Is(err, errHostnameBlocked) {
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 			return
 		}

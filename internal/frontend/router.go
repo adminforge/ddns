@@ -12,15 +12,15 @@ import (
 
 // NewHandler serves the public site and the client API.
 func NewHandler(cfg *config.Config, hosts host.Store) (http.Handler, error) {
-	tmpl, err := BuildTemplate()
+	tmpl, err := buildTemplate()
 	if err != nil {
 		return nil, fmt.Errorf("parsing templates: %w", err)
 	}
-	return SetupFrontendRouter(cfg, NewDDNSController(cfg, NewDDNSService(cfg, hosts)), tmpl), nil
+	return setupFrontendRouter(cfg, newDDNSController(cfg, newDDNSService(cfg, hosts)), tmpl), nil
 }
 
-// SetupFrontendRouter creates and configures the Gin router for the frontend / client API.
-func SetupFrontendRouter(cfg *config.Config, ctrl *DDNSController, tmpl *template.Template) *gin.Engine {
+// setupFrontendRouter creates and configures the Gin router for the frontend / client API.
+func setupFrontendRouter(cfg *config.Config, ctrl *ddnsController, tmpl *template.Template) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
 
