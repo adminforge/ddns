@@ -1,3 +1,4 @@
+// Package frontend serves the public site and the client API.
 package frontend
 
 import (

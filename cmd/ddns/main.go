@@ -1,3 +1,4 @@
+// Command ddns serves the frontend and the PowerDNS remote backend on two listeners sharing the valkey store.
 package main
 
 import (

@@ -1,3 +1,4 @@
+// Package config reads the settings from flags and env vars.
 package config
 
 import (

@@ -1,3 +1,4 @@
+// Package host defines a registered Host and the hostname and token rules.
 package host
 
 import (
