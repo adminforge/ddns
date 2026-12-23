@@ -18,12 +18,17 @@ var (
 	errHostnameBlocked       = errors.New("This hostname has been blocked.")
 )
 
-type ddnsService struct {
-	config *config.Config
-	hosts  host.Store
+type hostStore interface {
+	GetHost(hostname string) (*host.Host, error)
+	SetHost(h *host.Host) error
 }
 
-func newDDNSService(config *config.Config, hosts host.Store) *ddnsService {
+type ddnsService struct {
+	config *config.Config
+	hosts  hostStore
+}
+
+func newDDNSService(config *config.Config, hosts hostStore) *ddnsService {
 	return &ddnsService{
 		config: config,
 		hosts:  hosts,

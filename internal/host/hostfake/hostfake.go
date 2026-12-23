@@ -1,4 +1,4 @@
-// Package hostfake provides an in-memory host.Store for tests.
+// Package hostfake stores hosts in memory for tests.
 package hostfake
 
 import (

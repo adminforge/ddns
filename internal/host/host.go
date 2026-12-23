@@ -34,8 +34,3 @@ func IsValidHostname(host string) (string, bool) {
 	host = strings.ToLower(host)
 	return host, valid
 }
-
-type Store interface {
-	GetHost(hostname string) (*Host, error)
-	SetHost(host *Host) error
-}

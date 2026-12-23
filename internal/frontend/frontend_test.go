@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func newHandler(t *testing.T, hosts host.Store) http.Handler {
+func newHandler(t *testing.T, hosts *hostfake.Store) http.Handler {
 	t.Helper()
 	cfg := &config.Config{
 		Domain:             ".example.org",

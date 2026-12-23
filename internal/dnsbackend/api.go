@@ -19,12 +19,16 @@ type response struct {
 	TTL     int    `json:"ttl"`
 }
 
-type backend struct {
-	cfg   *config.Config
-	hosts host.Store
+type hostLookup interface {
+	GetHost(hostname string) (*host.Host, error)
 }
 
-func NewHandler(cfg *config.Config, hosts host.Store) http.Handler {
+type backend struct {
+	cfg   *config.Config
+	hosts hostLookup
+}
+
+func NewHandler(cfg *config.Config, hosts hostLookup) http.Handler {
 	b := &backend{cfg: cfg, hosts: hosts}
 
 	r := gin.New()

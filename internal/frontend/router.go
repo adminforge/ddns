@@ -7,12 +7,11 @@ import (
 	"net/http"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/adminforge/ddns/internal/host"
 	"github.com/gin-gonic/gin"
 )
 
 // NewHandler serves the public site and the client API.
-func NewHandler(cfg *config.Config, hosts host.Store) (http.Handler, error) {
+func NewHandler(cfg *config.Config, hosts hostStore) (http.Handler, error) {
 	tmpl, err := buildTemplate()
 	if err != nil {
 		return nil, fmt.Errorf("parsing templates: %w", err)

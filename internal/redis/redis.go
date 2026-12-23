@@ -1,4 +1,4 @@
-// Package redis implements host.Store on valkey (or Redis); a host expires unless it is updated in time.
+// Package redis stores hosts in valkey (or Redis); a host expires unless it is updated in time.
 package redis
 
 import (
