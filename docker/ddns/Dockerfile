@@ -5,8 +5,7 @@ WORKDIR /theme
 COPY theme/. /theme/
 
 RUN npm ci
-RUN npm install -g sass
-RUN sass theme.scss:theme.css --style compressed
+RUN npx sass theme.scss:theme.css --style compressed
 
 FROM golang:1.25 AS build
 
