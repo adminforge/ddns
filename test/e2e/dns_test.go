@@ -19,7 +19,7 @@ func TestUpdate_HostResolvesToItsAddress(t *testing.T) {
 		ip       string
 		qtype    uint16
 	}{
-		{name: "IPv4 as A", hostname: "router", ip: "198.51.100.9", qtype: dns.TypeA},
+		{name: "IPv4 as A", hostname: "homelab", ip: "198.51.100.9", qtype: dns.TypeA},
 		{name: "IPv6 as AAAA", hostname: "nas", ip: "2001:db8::1", qtype: dns.TypeAAAA},
 	}
 
@@ -42,10 +42,10 @@ func TestUpdate_HostResolvesToItsAddress(t *testing.T) {
 }
 
 func TestQuery_NameIsCaseInsensitive(t *testing.T) {
-	token := register(t, "printer")
-	update(t, "printer", token, "198.51.100.10")
+	token := register(t, "home")
+	update(t, "home", token, "198.51.100.10")
 
-	resp := query(t, dns.Fqdn(strings.ToUpper("printer."+domain)), dns.TypeA)
+	resp := query(t, dns.Fqdn(strings.ToUpper("home."+domain)), dns.TypeA)
 
 	require.Equal(t, dns.RcodeSuccess, resp.Rcode)
 	require.Len(t, resp.Answer, 1)
