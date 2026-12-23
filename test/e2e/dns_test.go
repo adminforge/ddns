@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/miekg/dns"
@@ -12,18 +13,49 @@ import (
 )
 
 func TestUpdate_HostResolvesToItsAddress(t *testing.T) {
-	token := register(t, "router")
-	update(t, "router", token, "198.51.100.9")
+	testCases := []struct {
+		name     string
+		hostname string
+		ip       string
+		qtype    uint16
+	}{
+		{name: "IPv4 as A", hostname: "router", ip: "198.51.100.9", qtype: dns.TypeA},
+		{name: "IPv6 as AAAA", hostname: "nas", ip: "2001:db8::1", qtype: dns.TypeAAAA},
+	}
 
-	resp := query(t, dns.Fqdn("router."+domain), dns.TypeA)
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			token := register(t, tc.hostname)
+			update(t, tc.hostname, token, tc.ip)
+
+			resp := query(t, dns.Fqdn(tc.hostname+"."+domain), tc.qtype)
+
+			require.Equal(t, dns.RcodeSuccess, resp.Rcode)
+			require.Len(t, resp.Answer, 1)
+
+			answer := resp.Answer[0]
+			assert.Equal(t, tc.qtype, answer.Header().Rrtype)
+			assert.Equal(t, tc.ip, dns.Field(answer, 1))
+			assert.Equal(t, uint32(300), answer.Header().Ttl)
+		})
+	}
+}
+
+func TestQuery_NameIsCaseInsensitive(t *testing.T) {
+	token := register(t, "printer")
+	update(t, "printer", token, "198.51.100.10")
+
+	resp := query(t, dns.Fqdn(strings.ToUpper("printer."+domain)), dns.TypeA)
 
 	require.Equal(t, dns.RcodeSuccess, resp.Rcode)
 	require.Len(t, resp.Answer, 1)
+	assert.Equal(t, "198.51.100.10", dns.Field(resp.Answer[0], 1))
+}
 
-	a, ok := resp.Answer[0].(*dns.A)
-	require.True(t, ok)
-	assert.Equal(t, "198.51.100.9", a.A.String())
-	assert.Equal(t, uint32(300), a.Hdr.Ttl)
+func TestQuery_UnregisteredHostIsNXDOMAIN(t *testing.T) {
+	resp := query(t, dns.Fqdn("unregistered."+domain), dns.TypeA)
+
+	assert.Equal(t, dns.RcodeNameError, resp.Rcode)
 }
 
 func register(t *testing.T, hostname string) string {
