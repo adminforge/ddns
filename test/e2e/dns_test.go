@@ -52,6 +52,15 @@ func TestQuery_NameIsCaseInsensitive(t *testing.T) {
 	assert.Equal(t, "198.51.100.10", dns.Field(resp.Answer[0], 1))
 }
 
+func TestQuery_ApexIsCaseInsensitive(t *testing.T) {
+	// Uppercase first: PowerDNS caches responses.
+	upper := query(t, dns.Fqdn(strings.ToUpper(domain)), dns.TypeA)
+	lower := query(t, dns.Fqdn(domain), dns.TypeA)
+
+	assert.Equal(t, lower.Rcode, upper.Rcode)
+	assert.Equal(t, recordTypes(lower.Ns), recordTypes(upper.Ns))
+}
+
 func TestQuery_UnregisteredHostIsNXDOMAIN(t *testing.T) {
 	resp := query(t, dns.Fqdn("unregistered."+domain), dns.TypeA)
 
@@ -103,4 +112,13 @@ func query(t *testing.T, name string, qtype uint16) *dns.Msg {
 	resp, err := dns.ExchangeContext(t.Context(), m, env.dnsAddr)
 	require.NoError(t, err)
 	return resp
+}
+
+// recordTypes leaves out the record content, because the SOA serial is the current Unix time.
+func recordTypes(rrs []dns.RR) []uint16 {
+	types := make([]uint16, 0, len(rrs))
+	for _, rr := range rrs {
+		types = append(types, rr.Header().Rrtype)
+	}
+	return types
 }
