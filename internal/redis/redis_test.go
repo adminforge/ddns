@@ -154,8 +154,13 @@ func TestRedisStore_ConcurrentAccess(t *testing.T) {
 				Ip:       "10.0.0.1",
 				Token:    "token",
 			}
-			_ = store.SetHost(h)
-			_, _ = store.GetHost("concurrenthost")
+			if !assert.NoError(t, store.SetHost(h)) {
+				return
+			}
+			got, err := store.GetHost(h.Hostname)
+			if assert.NoError(t, err) {
+				assert.Equal(t, h, got)
+			}
 		}(i)
 	}
 	wg.Wait()

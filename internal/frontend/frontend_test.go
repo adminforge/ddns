@@ -88,11 +88,12 @@ func TestHandler(t *testing.T) {
 
 func TestStoreWriteFails(t *testing.T) {
 	tests := []struct {
-		name string
-		path string
+		name     string
+		path     string
+		wantBody string
 	}{
-		{"new", "/new/newhost"},
-		{"update", "/update/existing/secrettoken"},
+		{"new", "/new/newhost", `{"error":"Could not register host."}`},
+		{"update", "/update/existing/secrettoken", `{"error":"Could not update registered IP address"}`},
 	}
 
 	for _, tc := range tests {
@@ -102,6 +103,7 @@ func TestStoreWriteFails(t *testing.T) {
 			w := serve(newHandler(t, hosts), get(tc.path))
 
 			assert.Equal(t, http.StatusBadRequest, w.Code)
+			assert.JSONEq(t, tc.wantBody, w.Body.String())
 		})
 	}
 }
