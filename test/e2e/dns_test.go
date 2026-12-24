@@ -107,6 +107,20 @@ func TestUpdate_NewAddressReplacesTheOldOne(t *testing.T) {
 	}
 }
 
+func TestUpdate_WrongToken(t *testing.T) {
+	const ip, otherIP = "198.51.100.14", "198.51.100.15"
+	token := register(t, "webcam")
+	update(t, "webcam", token, ip)
+
+	resp := get(t, "/update/webcam/wrongtoken", http.Header{"X-Forwarded-For": {otherIP}})
+	defer func() {
+		_ = resp.Body.Close()
+	}()
+
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+	assert.Equal(t, ip, resolveA(t, "webcam"), "rejected update must not change the address")
+}
+
 func resolveA(t *testing.T, hostname string) string {
 	t.Helper()
 	resp := query(t, dns.Fqdn(hostname+"."+domain), dns.TypeA)
