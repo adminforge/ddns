@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miekg/dns"
 	"github.com/stretchr/testify/assert"
@@ -65,6 +66,53 @@ func TestQuery_UnregisteredHostIsNXDOMAIN(t *testing.T) {
 	resp := query(t, dns.Fqdn("unregistered."+domain), dns.TypeA)
 
 	assert.Equal(t, dns.RcodeNameError, resp.Rcode)
+}
+
+func TestQuery_HostWithoutRequestedTypeIsNODATA(t *testing.T) {
+	token := register(t, "ipv4only")
+	update(t, "ipv4only", token, "198.51.100.11")
+
+	resp := query(t, dns.Fqdn("ipv4only."+domain), dns.TypeAAAA)
+
+	assert.Equal(t, dns.RcodeSuccess, resp.Rcode)
+	assert.Empty(t, resp.Answer,
+		"nxdomain on AAAA causes resolvers to drop the A record")
+	assert.Equal(t, []uint16{dns.TypeSOA}, recordTypes(resp.Ns))
+}
+
+func TestQuery_OtherZonesREFUSED(t *testing.T) {
+	for _, name := range []string{"example.net", "example.org"} {
+		t.Run(name, func(t *testing.T) {
+			resp := query(t, dns.Fqdn(name), dns.TypeA)
+
+			assert.Equal(t, dns.RcodeRefused, resp.Rcode)
+			assert.Empty(t, resp.Answer)
+		})
+	}
+}
+
+func TestUpdate_NewAddressReplacesTheOldOne(t *testing.T) {
+	// slow test due to caching
+	const oldIP, newIP = "198.51.100.12", "198.51.100.13"
+	token := register(t, "roaming")
+	update(t, "roaming", token, oldIP)
+	require.Equal(t, oldIP, resolveA(t, "roaming"))
+
+	update(t, "roaming", token, newIP)
+
+	deadline := time.Now().Add(40 * time.Second)
+	for resolveA(t, "roaming") != newIP {
+		require.True(t, time.Now().Before(deadline), "still resolves to the old address")
+		time.Sleep(time.Second)
+	}
+}
+
+func resolveA(t *testing.T, hostname string) string {
+	t.Helper()
+	resp := query(t, dns.Fqdn(hostname+"."+domain), dns.TypeA)
+	require.Equal(t, dns.RcodeSuccess, resp.Rcode)
+	require.Len(t, resp.Answer, 1)
+	return dns.Field(resp.Answer[0], 1)
 }
 
 func register(t *testing.T, hostname string) string {

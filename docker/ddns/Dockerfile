@@ -7,7 +7,7 @@ COPY theme/. /theme/
 RUN npm ci
 RUN npx sass theme.scss:theme.css --style compressed
 
-FROM golang:1.25 AS build
+FROM golang:1.27 AS build
 
 WORKDIR /app
 
@@ -22,7 +22,7 @@ RUN ls
 
 RUN CGO_ENABLED=0 GOOS=linux go build -o ddns ./cmd/ddns
 
-FROM gcr.io/distroless/static-debian12 AS run
+FROM gcr.io/distroless/static-debian13 AS run
 
 WORKDIR /
 
