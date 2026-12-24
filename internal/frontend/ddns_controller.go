@@ -1,0 +1,99 @@
+package frontend
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+
+	"github.com/adminforge/ddns/internal/config"
+	"github.com/gin-gonic/gin"
+)
+
+type ddnsController struct {
+	config  *config.Config
+	service *ddnsService
+}
+
+func newDDNSController(cfg *config.Config, svc *ddnsService) *ddnsController {
+	return &ddnsController{
+		config:  cfg,
+		service: svc,
+	}
+}
+
+func (ctrl *ddnsController) Index(c *gin.Context) {
+	c.HTML(http.StatusOK, "index.tmpl", gin.H{
+		"domain":     ctrl.config.Domain,
+		"expiration": ctrl.config.HostExpirationDays,
+	})
+}
+
+func (ctrl *ddnsController) Available(c *gin.Context) {
+	hostname := c.Params.ByName("hostname")
+	available := ctrl.service.IsHostnameAvailable(hostname)
+
+	c.JSON(http.StatusOK, gin.H{
+		"available": available,
+	})
+}
+
+func (ctrl *ddnsController) New(c *gin.Context) {
+	hostname := c.Params.ByName("hostname")
+	h, err := ctrl.service.RegisterHost(hostname)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"hostname":    h.Hostname,
+		"token":       h.Token,
+		"update_link": fmt.Sprintf("/update/%s/%s", h.Hostname, h.Token),
+	})
+}
+
+func (ctrl *ddnsController) Update(c *gin.Context) {
+	hostname := c.Params.ByName("hostname")
+	token := c.Params.ByName("token")
+
+	ip, err := extractRemoteAddr(c.Request)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Your sender IP address is not in the right format",
+		})
+		return
+	}
+
+	_, err = ctrl.service.UpdateHostIP(hostname, token, ip)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"current_ip": ip,
+		"status":     "Successfully updated",
+	})
+}
+
+func statusFor(err error) int {
+	switch {
+	case errors.Is(err, errInvalidHostname), errors.Is(err, errHostNotFoundOrExpired):
+		return http.StatusNotFound
+	case errors.Is(err, errHostAlreadyRegistered), errors.Is(err, errHostnameNotAvailable),
+		errors.Is(err, errInvalidToken), errors.Is(err, errHostnameBlocked):
+		return http.StatusForbidden
+	default:
+		return http.StatusBadRequest
+	}
+}
+
+func extractRemoteAddr(req *http.Request) (string, error) {
+	headerData, ok := req.Header["X-Forwarded-For"]
+	if ok && len(headerData) > 0 && len(headerData[0]) > 0 {
+		return headerData[0], nil
+	}
+	ip, _, err := net.SplitHostPort(req.RemoteAddr)
+	return ip, err
+}

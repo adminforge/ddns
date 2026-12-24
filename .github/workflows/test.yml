@@ -1,0 +1,52 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Install dependencies
+        run: go mod download
+
+      - name: Run tests with race detection
+        run: go test -v -race -covermode=atomic -coverprofile=coverage.out ./...
+
+      - name: Build application binary
+        run: go build -v ./cmd/ddns
+
+  e2e:
+    name: Run e2e tests
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: 'test/e2e/go.mod'
+          cache-dependency-path: 'test/e2e/go.sum'
+
+      - name: Run e2e tests
+        working-directory: test/e2e
+        env:
+          DDNS_E2E: '1'
+        run: go test -v -timeout 15m ./...
