@@ -71,6 +71,7 @@ func TestHandler(t *testing.T) {
 		{"new, blocked", "/new/phishing", http.StatusForbidden},
 
 		{"update", "/update/existing/secrettoken", http.StatusOK},
+		{"update, trailing slash", "/update/existing/secrettoken/", http.StatusOK},
 		{"update, invalid", "/update/in_valid/secrettoken", http.StatusNotFound},
 		{"update, unknown", "/update/unknown/secrettoken", http.StatusNotFound},
 		{"update, wrong token", "/update/existing/wrongtoken", http.StatusForbidden},
@@ -84,6 +85,26 @@ func TestHandler(t *testing.T) {
 			assert.Equal(t, tc.expectedStatus, w.Code)
 		})
 	}
+}
+
+func TestHEAD_DoesNotRegisterOrUpdate(t *testing.T) {
+	hosts := newStore()
+	handler := newHandler(t, hosts)
+
+	for _, path := range []string{
+		"/new/newhost",
+		"/update/existing/secrettoken",
+		"/update/existing/secrettoken/",
+	} {
+		w := serve(handler, httptest.NewRequest(http.MethodHead, path, nil))
+		assert.Equal(t, http.StatusMethodNotAllowed, w.Code, path)
+	}
+
+	_, err := hosts.GetHost("newhost")
+	assert.Error(t, err, "must not be registered")
+	existing, err := hosts.GetHost("existing")
+	require.NoError(t, err)
+	assert.Equal(t, "127.0.0.1", existing.Ip)
 }
 
 func TestStoreWriteFails(t *testing.T) {
