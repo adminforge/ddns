@@ -8,6 +8,7 @@ import (
 	"github.com/adminforge/ddns/internal/host"
 	"github.com/adminforge/ddns/internal/host/hostfake"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDDNSService_IsHostnameAvailable(t *testing.T) {
@@ -135,4 +136,8 @@ func TestDDNSService_UpdateHostIP_SetHostError(t *testing.T) {
 	assert.Error(t, err)
 	assert.Equal(t, errCouldNotUpdateHost, err)
 	assert.Nil(t, host)
+
+	stored, err := mockStore.GetHost("myhost")
+	require.NoError(t, err)
+	assert.Equal(t, "127.0.0.1", stored.Ip)
 }
