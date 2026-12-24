@@ -3,12 +3,13 @@ package frontend
 
 import (
 	"fmt"
-	"html/template"
 	"net/http"
+	"strings"
 
 	"github.com/adminforge/ddns/internal/config"
-	"github.com/gin-gonic/gin"
 )
+
+const staticDir = "/app/static"
 
 // NewHandler serves the public site and the client API.
 func NewHandler(cfg *config.Config, hosts hostStore) (http.Handler, error) {
@@ -16,25 +17,46 @@ func NewHandler(cfg *config.Config, hosts hostStore) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parsing templates: %w", err)
 	}
-	return setupFrontendRouter(cfg, newDDNSController(cfg, newDDNSService(cfg, hosts)), tmpl), nil
+	return setupFrontendRouter(newDDNSController(cfg, newDDNSService(cfg, hosts), tmpl)), nil
 }
 
-// setupFrontendRouter creates and configures the Gin router for the frontend / client API.
-func setupFrontendRouter(cfg *config.Config, ctrl *ddnsController, tmpl *template.Template) *gin.Engine {
-	r := gin.New()
-	r.Use(gin.Recovery())
+// setupFrontendRouter routes the frontend / client API.
+func setupFrontendRouter(ctrl *ddnsController) http.Handler {
+	mux := http.NewServeMux()
 
-	if cfg.Verbose {
-		r.Use(gin.Logger())
+	mux.Handle("GET /static/", http.StripPrefix("/static", staticFiles(staticDir)))
+
+	mux.HandleFunc("GET /{$}", ctrl.Index)
+	mux.HandleFunc("GET /available/{hostname}", ctrl.Available)
+	mux.HandleFunc("GET /new/{hostname}", strictGET(ctrl.New))
+	mux.HandleFunc("GET /update/{hostname}/{token}", strictGET(ctrl.Update))
+	// Deprecated: kept only for backwards compatibility.
+	mux.HandleFunc("GET /update/{hostname}/{token}/{$}", strictGET(ctrl.Update))
+
+	return mux
+}
+
+// strictGET rejects HEAD, which ServeMux also routes to GET patterns. Clients expect HEAD to be free of
+// side effects, so it must not register or update a host.
+func strictGET(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		next(w, r)
 	}
+}
 
-	r.SetHTMLTemplate(tmpl)
-	r.Static("/static", "/app/static/")
-
-	r.GET("/", ctrl.Index)
-	r.GET("/available/:hostname", ctrl.Available)
-	r.GET("/new/:hostname", ctrl.New)
-	r.GET("/update/:hostname/:token", ctrl.Update)
-
-	return r
+// staticFiles serves the files below dir, without http.FileServer's directory listings.
+func staticFiles(dir string) http.Handler {
+	files := http.FileServer(http.Dir(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
 }

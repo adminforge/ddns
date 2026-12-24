@@ -37,7 +37,6 @@ COPY --from=sass --chown=65532:65532 /theme/logo.png* /app/static/img/logo.png
 COPY --from=sass --chown=65532:65532 /theme/favicon.ico* /app/static/img/favicon.ico
 USER nonroot:nonroot
 
-ENV GIN_MODE=release
 ENV DDNS_EXPIRATION_DAYS=90
 ENV DDNS_TTL=300
 
