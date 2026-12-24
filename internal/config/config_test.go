@@ -10,6 +10,12 @@ import (
 )
 
 func TestInitialize(t *testing.T) {
+	for _, key := range []string{"DDNS_DOMAIN", "DDNS_SOA_DOMAIN", "DDNS_REDIS_HOST", "DDNS_EXPIRATION_DAYS", "DDNS_TTL"} {
+		if _, ok := os.LookupEnv(key); ok {
+			t.Fatalf("%s is set and would override the flags under test; unset it", key)
+		}
+	}
+
 	// Save and restore os.Args and flag.CommandLine
 	oldArgs := os.Args
 	oldCommandLine := flag.CommandLine
